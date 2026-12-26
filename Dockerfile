@@ -9,4 +9,4 @@ RUN mkdir /data && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologi
 USER twiggy
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.getenv('PORT','8080')+'/healthz',timeout=3).close()"
-CMD ["python", "serve.py"]
+CMD ["python", "entrypoint.py"]
