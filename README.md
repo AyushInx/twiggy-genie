@@ -4,6 +4,11 @@
 
 Twiggy Genie connects a deterministic food-delivery backend, an authenticated Model Context Protocol (MCP) server, and a conversational web agent (**Genie**) built on top of the exact same MCP tools exposed to external AI assistants such as Claude Desktop, Cursor, and MCP Inspector.
 
+> **Live Deployment (Railway):**
+> - **Web App (Genie UI):** https://twiggy-genie-production-5ec94464.up.railway.app
+> - **Remote MCP Endpoint (Streamable HTTP):** `https://twiggy-genie-production-5ec94464.up.railway.app/mcp`
+> - **Health Check:** https://twiggy-genie-production-5ec94464.up.railway.app/healthz
+>
 > **Simulation Notice:** All restaurants, dishes, carts, payments, and delivery status transitions are simulated using the bundled India AI Open dataset (120 restaurants, 3,000 dishes across 6 cities). No real payments or deliveries occur.
 
 ---
@@ -102,18 +107,21 @@ All `/mcp` and authenticated `/api/*` endpoints require `Authorization: Bearer <
 | `POST /mcp` | Bearer | Streamable HTTP MCP endpoint |
 | `GET /healthz` | Public | Database connectivity and catalogue counts (`restaurants: 120`, `dishes: 3000`) |
 
-### Minting an Evaluation Token
+### Minting an Evaluation Token (Live or Local)
+
+Replace `https://twiggy-genie-production-5ec94464.up.railway.app` with `http://127.0.0.1:8765` when testing locally.
 
 **PowerShell:**
 ```powershell
+$BASE = "https://twiggy-genie-production-5ec94464.up.railway.app"
 $body = '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
-$session = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8765/api/eval/token" -ContentType "application/json" -Body $body
+$session = Invoke-RestMethod -Method Post -Uri "$BASE/api/eval/token" -ContentType "application/json" -Body $body
 $session.token
 ```
 
 **curl:**
 ```bash
-curl -s -X POST http://127.0.0.1:8765/api/eval/token \
+curl -s -X POST https://twiggy-genie-production-5ec94464.up.railway.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
 ```
@@ -157,23 +165,24 @@ Every tool exposes typed Pydantic input and output schemas via `tools/list`.
 
 ---
 
-## Connecting MCP Inspector
+## Connecting MCP Inspector (Remote or Local)
 
-With the server running on `http://127.0.0.1:8765`, mint a synthetic token and run MCP Inspector CLI `2.21.0`:
+Mint a fresh synthetic token against the deployed Railway URL (or `http://127.0.0.1:8765` locally) and run MCP Inspector CLI `2.21.0`:
 
 ```powershell
+$BASE = "https://twiggy-genie-production-5ec94464.up.railway.app"
 $body = '{"diet":"veg","city":"Bengaluru","allergens":["peanut"],"budget":500}'
-$session = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/eval/token" -Method Post -ContentType "application/json" -Body $body
+$session = Invoke-RestMethod -Uri "$BASE/api/eval/token" -Method Post -ContentType "application/json" -Body $body
 
-npx --yes @modelcontextprotocol/inspector@2.21.0 --cli "http://127.0.0.1:8765/mcp" `
+npx --yes @modelcontextprotocol/inspector@2.21.0 --cli "$BASE/mcp" `
   --transport http --header "Authorization: Bearer $($session.token)" --method tools/list --format json
 
-npx --yes @modelcontextprotocol/inspector@2.21.0 --cli "http://127.0.0.1:8765/mcp" `
+npx --yes @modelcontextprotocol/inspector@2.21.0 --cli "$BASE/mcp" `
   --transport http --header "Authorization: Bearer $($session.token)" --method tools/call `
   --tool-name get_menu --tool-arg restaurant_id=R001 --format json
 ```
 
-For the Inspector GUI, choose **Streamable HTTP**, set the URL to `http://127.0.0.1:8765/mcp` (or your HTTPS deployment URL), and add `Authorization: Bearer <token>`. Verified local Inspector output is recorded in [inspector-verification.json](inspector-verification.json) (all 19 tools discovered; `get_menu R001` returned 18 eligible items, including `D0001` while excluding peanut item `D0010` and non-veg item `D0002`).
+For the Inspector GUI (or Claude Desktop / Cursor), choose **Streamable HTTP**, set the URL to `https://twiggy-genie-production-5ec94464.up.railway.app/mcp`, and add header `Authorization: Bearer <token>`. Verified against both local ([inspector-verification.json](inspector-verification.json)) and the live Railway HTTPS deployment (`19/19` typed tools discovered; `get_menu R001` returned 18 eligible items, including `D0001` while excluding peanut item `D0010` and non-veg item `D0002`).
 
 ---
 
@@ -257,20 +266,26 @@ Additional architectural tradeoffs:
 
 ## Deployment
 
+**Deployed Production Instance (Railway Free Trial):**
+- **Frontend:** https://twiggy-genie-production-5ec94464.up.railway.app
+- **MCP Endpoint:** `https://twiggy-genie-production-5ec94464.up.railway.app/mcp`
+- **Health Check:** https://twiggy-genie-production-5ec94464.up.railway.app/healthz
+- **Storage:** Persistent Railway volume mounted at `/data` (`TWIGGY_DB=/data/twiggy.db`, verified surviving container restarts)
+
 See [DEPLOYMENT.md](DEPLOYMENT.md) for full instructions. Summary for containerized hosting (e.g., Railway, Render, Fly.io):
 
-1. Deploy using the included [Dockerfile](Dockerfile) (`CMD ["python", "serve.py"]`, single instance, single worker).
-2. Mount a writable persistent volume at `/data` (UID `10001`).
+1. Deploy using the included [Dockerfile](Dockerfile) (`CMD ["python", "entrypoint.py"]`, single instance, single worker).
+2. Mount a writable persistent volume at `/data`. On Railway (root-owned volumes), set `RAILWAY_RUN_UID=0` so `entrypoint.py` `chown`s `/data` to `10001:10001` before dropping privileges to non-root `twiggy` (UID `10001`) and executing `serve.py`.
 3. Configure environment variables:
    - `PUBLIC_HOST=<your-assigned-hostname>` (single exact DNS hostname, no scheme, commas, or path)
    - `PUBLIC_DEMO=1`
    - `TWIGGY_DB=/data/twiggy.db`
    - `GROQ_API_KEY=<secret>` (stored in provider secret settings)
    - `MODEL_MAX_CALLS_PER_HOUR=180`
-4. Verify `/healthz` returns `{"status":"ok","catalogue":{"restaurants":120,"dishes":3000}}` and run `smoke_remote.py` against your public HTTPS URL:
+4. Verify `/healthz` returns `{"status":"ok","catalogue":{"restaurants":120,"dishes":3000}}` and run `smoke_remote.py` against the public HTTPS URL:
 
 ```powershell
-$env:BASE_URL = "https://your-assigned-hostname"
+$env:BASE_URL = "https://twiggy-genie-production-5ec94464.up.railway.app"
 .\.venv\Scripts\python.exe smoke_remote.py
 ```
 

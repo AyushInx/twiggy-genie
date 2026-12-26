@@ -1,5 +1,15 @@
 # Deployment and competition submission
 
+## Live Production Deployment (Railway)
+
+- **Frontend URL:** https://twiggy-genie-production-5ec94464.up.railway.app
+- **Remote MCP Endpoint (Streamable HTTP):** `https://twiggy-genie-production-5ec94464.up.railway.app/mcp`
+- **Health Check:** https://twiggy-genie-production-5ec94464.up.railway.app/healthz
+- **Plan:** Railway 30-day free trial (`$5` credit, no credit card attached; note trial expires after 30 days or credit exhaustion)
+- **Persistence:** Railway volume mounted at `/data` (`TWIGGY_DB=/data/twiggy.db`); account, order lifecycle, group basket, and `my usual` order history verified surviving container restarts.
+- **Volume Permission Tradeoff:** `RAILWAY_RUN_UID=0` is set solely so `entrypoint.py` can `chown /data` to `10001:10001` on boot before dropping privileges via `setgroups`/`setgid`/`setuid` and executing `serve.py` as non-root `twiggy` (UID `10001`).
+- **Verified Checks:** `GET /` (`200`), `GET /healthz` (`120` restaurants, `3000` dishes), unauthenticated `POST /mcp` (`401`), `smoke_remote.py` passed, remote MCP Inspector CLI `2.21.0` (`19/19` typed tools, `get_menu R001` safe filtering), NDJSON streaming chat (`openai/gpt-oss-20b`), SSE order tracking, and two-browser public-domain group invitation link.
+
 The project is a single FastAPI process serving the UI, authenticated Streamable HTTP MCP endpoint and simulated commerce backend. A single service is sufficient. A public HTTPS URL and a writable persistent disk are needed for a durable multi-device demo. The original dataset is bundled and the SQLite schema is initialized on startup. Do not upload local databases, credentials or bearer tokens.
 
 ## 1. Repository
