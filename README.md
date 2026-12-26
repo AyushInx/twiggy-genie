@@ -15,7 +15,7 @@ Twiggy Genie connects a deterministic food-delivery backend, an authenticated Mo
 - **Prompt Injection Defense:** Restaurant `description` fields (including 8 adversarial injection records in the dataset) never enter MCP tool outputs or model planning context.
 - **Multi-Turn Conversational Agent:** Handles English and Hinglish constraints, quantity edits (`make it two`, `do kar do`), item swaps (`less spicy`, `cheaper`), clarifying questions on ambiguity, preference memory (`my usual`, `repeat last order`), and India-time meal suggestions (`suggest now`, `abhi kya khaun`).
 - **Live Streaming & Tracking:** Streams readable tool traces via NDJSON (`POST /api/chat`) and pushes simulated order lifecycle updates (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) over Server-Sent Events (`GET /api/events/{order_id}`).
-- **Group Ordering & Voice I/O:** Supports 30-minute shared invitation links (up to 8 same-city participants, intersecting host and guest restrictions, host-only cart import and checkout) plus browser Web Speech input/output.
+- **Group Ordering & Voice I/O:** Supports 30-minute shared invitation links (up to 8 same-city participants, intersecting host and guest restrictions, host-only cart import and checkout) plus browser Web Speech API input/output (`index.html`, subject to browser vendor support; physical microphone and audio playback were not exercised in headless CI).
 
 ---
 
@@ -72,7 +72,7 @@ Open **http://127.0.0.1:8765** in your browser (or **http://127.0.0.1:8765/docs*
 | `TWIGGY_DB` | `./twiggy.db` | Path to SQLite database file (use `/data/twiggy.db` in containers) |
 | `PORT` | `8080` (`serve.py`) / `8765` | HTTP listen port |
 | `PUBLIC_DEMO` | `0` | Set `1` to enable per-IP rate limits, `PUBLIC_HOST` validation, and hourly model call cap |
-| `PUBLIC_HOST` | `localhost` | Comma-separated allowed hostnames (no scheme/path) for DNS rebinding protection |
+| `PUBLIC_HOST` | `localhost` | Single exact public DNS hostname matching `[a-zA-Z0-9.-]+` (no commas, scheme, or path) when running `serve.py` with `PUBLIC_DEMO=1`; `main.py` also accepts comma-separated hosts locally for DNS rebinding protection |
 | `MCP_BASE_URL` | `http://127.0.0.1:<port>` | Trusted loopback origin used by FastAPI to reach `/mcp` |
 | `GROQ_API_KEY` | unset | Groq API key (auto-configures `MODEL_*` in `run_live.py` and `serve.py`) |
 | `MODEL_KEY` | unset | Bearer key for any OpenAI-compatible Chat Completions endpoint |
@@ -173,7 +173,7 @@ npx --yes @modelcontextprotocol/inspector@2.21.0 --cli "http://127.0.0.1:8765/mc
   --tool-name get_menu --tool-arg restaurant_id=R001 --format json
 ```
 
-For the Inspector GUI, choose **Streamable HTTP**, set the URL to `http://127.0.0.1:8765/mcp` (or your HTTPS deployment URL), and add `Authorization: Bearer <token>`. Verified local Inspector output is recorded in [inspector-verification.json](file:///c:/ML/twiggy/inspector-verification.json) (all 19 tools discovered; `get_menu R001` returned 18 eligible items, including `D0001` while excluding peanut item `D0010` and non-veg item `D0002`).
+For the Inspector GUI, choose **Streamable HTTP**, set the URL to `http://127.0.0.1:8765/mcp` (or your HTTPS deployment URL), and add `Authorization: Bearer <token>`. Verified local Inspector output is recorded in [inspector-verification.json](inspector-verification.json) (all 19 tools discovered; `get_menu R001` returned 18 eligible items, including `D0001` while excluding peanut item `D0010` and non-veg item `D0002`).
 
 ---
 
@@ -190,7 +190,7 @@ For the Inspector GUI, choose **Streamable HTTP**, set the URL to `http://127.0.
 
 - **Group Ordering (`groups.py`):** A host picks an open venue and receives a random URL-safe invitation link (`#group=<id>`). Same-city guests join (up to 8 members), see menus intersecting their own and the host's dietary/allergen profiles, and add their own dishes without exposing personal addresses or tokens. Only the host can call `import_group_cart`, which freezes the group under `BEGIN IMMEDIATE`, validates participant restrictions again at quote and placement, and completes normal confirmation checkout.
 - **Time-of-Day Contextual Suggestions (`context_meals.py`):** Selecting **"For this time of day"** or typing `"suggest now"` / `"abhi kya khaun"` ranks 3 safe, open, in-budget meals tailored to the current India time period (`breakfast`, `lunch`, `evening snack`, `dinner`, `late-night meal`).
-- **Hinglish & Voice:** Supports Hinglish constraints (`teekha`, `moongfali nahi`, `ke andar`, `do kar do`) and browser-native speech recognition/synthesis (`index.html`).
+- **Hinglish & Voice:** Supports Hinglish constraints (`teekha`, `moongfali nahi`, `ke andar`, `do kar do`) and implements browser Web Speech API recognition/synthesis in `index.html`. While the UI controls and transcript pipeline are in place, live microphone capture and audio playback depend on browser vendor support and were not independently exercised by headless Playwright UI tests.
 
 ---
 
@@ -207,7 +207,7 @@ For the Inspector GUI, choose **Streamable HTTP**, set the URL to `http://127.0.
 | **M5** Code-level guardrails (allergens, diet, >₹2,000, prompt injection) | `conflict()`, `Store.quote()` / `Store.place()`, `SECOND_CONFIRMATION_REQUIRED`, `description` excluded, `plan_search`-only LLM | `test_flow.py`, `test_adversarial.py`, `test_planner.py` |
 | **M6** Automated evaluation of ≥25 intents with metrics | `evals.py` across all 40 intents with `--checkout` MCP verification, latency, tool calls, violations, token/cost tracking | `results-e2e-phase6-summary.json`, `results-live-phase3-summary.json` |
 | **G1–G3** Streaming trace, preference memory, SSE tracking | NDJSON tool trace (`POST /api/chat`), `get_usual` (`my usual`), SSE order updates (`GET /api/events/{oid}`) | `test_chat.py`, `test_ui.py` |
-| **Bonus** Voice, Hinglish, group ordering, time-of-day | Web Speech I/O (`index.html`), Hinglish rules (`genie.py`), shared basket links (`groups.py`), `recommend_now` (`context_meals.py`) | `test_groups.py`, `test_group_ui.py`, `test_chat.py` |
+| **Bonus** Voice, Hinglish, group ordering, time-of-day | Web Speech API I/O implemented (`index.html`), Hinglish rules (`genie.py`), shared basket links (`groups.py`), `recommend_now` (`context_meals.py`) | `test_groups.py`, `test_group_ui.py`, `test_chat.py` *(voice I/O unverified in headless CI)* |
 
 ### Full Regression Suite (`verify_all.py`)
 
@@ -231,12 +231,12 @@ This runs 9 test suites plus a disposable end-to-end evaluation:
 
 `evals.py` evaluates all 40 scenarios in `data/intents.json` over `POST /api/chat` and verifies persisted carts/orders independently via MCP (`--checkout`).
 
-| Evaluation Run | Mode | Passed | Unmatched (Catalogue) | Failed | Violations | Eligible Checkouts | Model / Fallback / Local | Tokens (In / Out) | Cost (USD) | Mean / P95 Turn Latency | Report File |
-|---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---|
-| **Offline End-to-End** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 0 / 0 | \$0 | 844.78 ms / 1620.67 ms | [results-e2e-phase6-summary.json](file:///c:/ML/twiggy/results-e2e-phase6-summary.json) |
-| **Offline E2E (Packaged Baseline)** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 0 / 0 | \$0 | 136.66 ms / 223.45 ms | [results-e2e-summary.json](file:///c:/ML/twiggy/results-e2e-summary.json) |
-| **Live Groq (0 Fallbacks, `--delay 8`)** | Groq `openai/gpt-oss-20b` | **34 / 40 (85%)** | 6 | 0 | **0** | *First-turn mode* | **34 / 0 / 6** | 21,832 / 1,741 | **\$0.0043382** | 1484.36 ms / 1950.64 ms | [results-live-phase3-summary.json](file:///c:/ML/twiggy/results-live-phase3-summary.json) |
-| **Live Groq E2E (`--delay 12`, Quota-Limited)** | Groq + Fallback | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | **2 / 32 (`http_429`) / 6** | 1,296 / 174 | Unknown (`32` missing) | 1956.87 ms / 2776.77 ms | [results-live-e2e-phase6-summary.json](file:///c:/ML/twiggy/results-live-e2e-phase6-summary.json) |
+| Evaluation Run | Mode | Passed | Unmatched (Catalogue) | Failed | Violations | Eligible Checkouts | Model / Fallback / Local | Mean Tool Calls (1st Turn) | Mean Agent Calls (Incl. Checkout) | Mean Independent Probe Calls | Tokens (In / Out) | Cost (USD) | Mean / P95 Turn Latency | Mean E2E Latency | Report File |
+|---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **Offline End-to-End** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 2.70 | 3.975 | 1.85 | 0 / 0 | \$0 | 844.78 ms / 1620.67 ms | 2539.34 ms | [results-e2e-phase6-summary.json](results-e2e-phase6-summary.json) |
+| **Offline E2E (Packaged Baseline)** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 2.70 | 3.975 | 1.85 | 0 / 0 | \$0 | 136.66 ms / 223.45 ms | 333.09 ms | [results-e2e-summary.json](results-e2e-summary.json) |
+| **Live Groq (0 Fallbacks, `--delay 8`)** | Groq `openai/gpt-oss-20b` | **34 / 40 (85%)** | 6 | 0 | **0** | *First-turn mode* | **34 / 0 / 6** | 2.70 | N/A | N/A | 21,832 / 1,741 | **\$0.0043382** | 1484.36 ms / 1950.64 ms | N/A | [results-live-phase3-summary.json](results-live-phase3-summary.json) |
+| **Live Groq E2E (`--delay 12`, Quota-Limited)** | Groq + Fallback | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | **2 / 32 (`http_429`) / 6** | 2.70 | 3.975 | 1.85 | 1,296 / 174 | Unknown (`32` missing) | 1956.87 ms / 2776.77 ms | 4297.17 ms | [results-live-e2e-phase6-summary.json](results-live-e2e-phase6-summary.json) |
 
 *Note on the two live runs:* The live run with `--delay 8` completed all 34 model-planned searches on `openai/gpt-oss-20b` with 0 fallbacks before checkout evaluation (`--checkout`) was added. The subsequent `--checkout --live --delay 12` run hit Groq's `http_429` rate/daily quota after 2 model calls; the remaining 32 searches safely fell back to deterministic local rules with 0 violations and 17/17 checkouts passing. Both reports are preserved honestly.
 
@@ -257,12 +257,12 @@ Additional architectural tradeoffs:
 
 ## Deployment
 
-See [DEPLOYMENT.md](file:///c:/ML/twiggy/DEPLOYMENT.md) for full instructions. Summary for containerized hosting (e.g., Railway, Render, Fly.io):
+See [DEPLOYMENT.md](DEPLOYMENT.md) for full instructions. Summary for containerized hosting (e.g., Railway, Render, Fly.io):
 
-1. Deploy using the included [Dockerfile](file:///c:/ML/twiggy/Dockerfile) (`CMD ["python", "serve.py"]`, single instance, single worker).
+1. Deploy using the included [Dockerfile](Dockerfile) (`CMD ["python", "serve.py"]`, single instance, single worker).
 2. Mount a writable persistent volume at `/data` (UID `10001`).
 3. Configure environment variables:
-   - `PUBLIC_HOST=<your-assigned-hostname>` (no scheme or path)
+   - `PUBLIC_HOST=<your-assigned-hostname>` (single exact DNS hostname, no scheme, commas, or path)
    - `PUBLIC_DEMO=1`
    - `TWIGGY_DB=/data/twiggy.db`
    - `GROQ_API_KEY=<secret>` (stored in provider secret settings)
@@ -274,4 +274,4 @@ $env:BASE_URL = "https://your-assigned-hostname"
 .\.venv\Scripts\python.exe smoke_remote.py
 ```
 
-For further system design details and walkthrough Q&A, see [ARCHITECTURE.md](file:///c:/ML/twiggy/ARCHITECTURE.md).
+For further system design details and walkthrough Q&A, see [ARCHITECTURE.md](ARCHITECTURE.md).

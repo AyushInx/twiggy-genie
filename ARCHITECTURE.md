@@ -32,7 +32,7 @@ flowchart TD
 
 ## 2. MCP Request Lifecycle
 
-Every request to `/mcp` or `/api/*` passes through `DemoLimits` (64 KiB body cap, optional per-IP rate limits) and the FastAPI auth middleware (which hashes the bearer token with SHA-256 and resolves `uid` via a thread-pooled read-only SQLite lookup).
+Every request to `/mcp` or `/api/*` passes through `DemoLimits` (64 KiB body cap, optional per-IP rate limits) and the FastAPI auth middleware (which hashes the bearer token with SHA-256 and resolves `uid` via a thread-pooled, non-write-locked SQLite WAL query using `read_db()`).
 
 ```mermaid
 sequenceDiagram
@@ -96,7 +96,7 @@ flowchart TD
 
 ## 4. Database Relationships
 
-SQLite runs in `WAL` mode (`read_db()` for auth/health checks, `transaction()` with `BEGIN IMMEDIATE` for serialized mutations). Catalogue IDs (`R001–R120`, `D0001–D3000`) are seeded read-only in memory from `data/*.json`.
+SQLite runs in `WAL` mode: `read_db()` opens a standard connection without `BEGIN IMMEDIATE` (used solely for non-mutating reads such as `/healthz` and token lookup rather than SQLite `mode=ro` or `PRAGMA query_only`), while `transaction()` uses `BEGIN IMMEDIATE` for serialized writes. SQLite tables do not declare `FOREIGN KEY` constraints (`PRAGMA foreign_keys` is not enabled); referential integrity and per-user ownership are enforced in application logic (`Store`, `groups.py`, `main.py`). The ER diagram below models these logical relationships. Catalogue IDs (`R001–R120`, `D0001–D3000`) are loaded read-only in memory from `data/*.json`.
 
 ```mermaid
 erDiagram
@@ -189,18 +189,18 @@ sequenceDiagram
 
     H->>API: create_group(R001)
     API->>DB: Insert groups (OPEN, +1800s) & member #1
-    API-->>H: GroupView + #group=<token> link
-    G->>API: join_group(token)
+    API-->>H: GroupView + #group=invite_token link
+    G->>API: join_group(invite_token)
     API->>DB: Verify OPEN, same city, count < 8 -> insert member #2
     API-->>G: Menu filtered by (guest ∩ host) restrictions
     G->>API: set_group_item(D0001, qty)
     API->>DB: Validate dish, venue, restrictions, sum(qty) <= 99
-    H->>API: import_group_cart(token)
+    H->>API: import_group_cart(invite_token)
     API->>DB: Require host & empty personal cart -> lock IMPORTED + snapshot
     H->>API: preview_order() -> place_order()
     API->>DB: Recheck all participants' current profiles & snapshot
     DB-->>H: Order PLACED
-    G->>API: view_group(token)
+    G->>API: view_group(invite_token)
     API-->>G: Group status PLACED (host address stays private)
 ```
 
