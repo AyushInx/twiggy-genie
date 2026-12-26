@@ -1,0 +1,277 @@
+# Twiggy Genie
+
+**AI-powered food ordering platform over authenticated Streamable HTTP MCP.**
+
+Twiggy Genie connects a deterministic food-delivery backend, an authenticated Model Context Protocol (MCP) server, and a conversational web agent (**Genie**) built on top of the exact same MCP tools exposed to external AI assistants such as Claude Desktop, Cursor, and MCP Inspector.
+
+> **Simulation Notice:** All restaurants, dishes, carts, payments, and delivery status transitions are simulated using the bundled India AI Open dataset (120 restaurants, 3,000 dishes across 6 cities). No real payments or deliveries occur.
+
+---
+
+## Key Features
+
+- **Unified MCP Architecture:** Genie's web chat connects to `/mcp` over loopback Streamable HTTP using the official Python MCP SDK (`ClientSession`), exercising the identical tools, schemas, and guardrails as external MCP clients.
+- **Deterministic Backend Guardrails:** Allergen exclusions, dietary rules (`veg`, `jain`, `eggetarian`, `nonveg`), closed-restaurant checks, single-restaurant cart rules, cross-user isolation, budget thresholds, and >₹2,000 two-step confirmation are all enforced in SQLite transactions—never left to prompt compliance alone.
+- **Prompt Injection Defense:** Restaurant `description` fields (including 8 adversarial injection records in the dataset) never enter MCP tool outputs or model planning context.
+- **Multi-Turn Conversational Agent:** Handles English and Hinglish constraints, quantity edits (`make it two`, `do kar do`), item swaps (`less spicy`, `cheaper`), clarifying questions on ambiguity, preference memory (`my usual`, `repeat last order`), and India-time meal suggestions (`suggest now`, `abhi kya khaun`).
+- **Live Streaming & Tracking:** Streams readable tool traces via NDJSON (`POST /api/chat`) and pushes simulated order lifecycle updates (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) over Server-Sent Events (`GET /api/events/{order_id}`).
+- **Group Ordering & Voice I/O:** Supports 30-minute shared invitation links (up to 8 same-city participants, intersecting host and guest restrictions, host-only cart import and checkout) plus browser Web Speech input/output.
+
+---
+
+## Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Web & API Server | Python 3.12, FastAPI, Uvicorn (single worker) |
+| MCP Server & Client | Official `mcp` Python SDK (`FastMCP` Streamable HTTP, `ClientSession`) |
+| Validation & Schemas | Pydantic v2 (`ConfigDict(extra="forbid")`, `StrictInt`, typed tool input/output schemas) |
+| Persistence | SQLite (WAL mode + `BEGIN IMMEDIATE` serialized write transactions) |
+| Authentication | Salted `scrypt` password hashing, SHA-256 token digests, 24-hour bearer tokens |
+| Optional LLM Planner | Bounded `plan_search` function calling over OpenAI-compatible HTTPS APIs (e.g., Groq) with automatic deterministic rule fallback |
+| Frontend | Single-file responsive HTML/CSS/JS (`index.html`), SSE, NDJSON streaming, Web Speech API |
+| Verification | `httpx`, Playwright + Chromium, MCP Inspector CLI `2.21.0`, GitHub Actions CI |
+
+---
+
+## Quick Start (Local)
+
+### Prerequisites
+- Python **3.12**
+- Optional: Node.js (`npx`) for MCP Inspector CLI, Playwright + Chromium for browser UI tests
+
+### Installation
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+On Linux or macOS, replace `py -3.12` with `python3.12` and `.\.venv\Scripts\python.exe` with `.venv/bin/python`.
+
+### Start in Offline Mode (Deterministic Rules)
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn main:app --port 8765
+```
+
+Open **http://127.0.0.1:8765** in your browser (or **http://127.0.0.1:8765/docs** for HTTP endpoint docs).
+
+### Start with Live Groq Model Planning
+
+```powershell
+.\.venv\Scripts\python.exe run_live.py
+```
+
+`run_live.py` reads `GROQ_API_KEY` from the environment or prompts privately via `getpass`, runs one synthetic `plan_search` probe against Groq (`openai/gpt-oss-20b`), and starts port `8765` only if the probe succeeds. Credentials are kept in process memory and never written to disk.
+
+### Environment Variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `TWIGGY_DB` | `./twiggy.db` | Path to SQLite database file (use `/data/twiggy.db` in containers) |
+| `PORT` | `8080` (`serve.py`) / `8765` | HTTP listen port |
+| `PUBLIC_DEMO` | `0` | Set `1` to enable per-IP rate limits, `PUBLIC_HOST` validation, and hourly model call cap |
+| `PUBLIC_HOST` | `localhost` | Comma-separated allowed hostnames (no scheme/path) for DNS rebinding protection |
+| `MCP_BASE_URL` | `http://127.0.0.1:<port>` | Trusted loopback origin used by FastAPI to reach `/mcp` |
+| `GROQ_API_KEY` | unset | Groq API key (auto-configures `MODEL_*` in `run_live.py` and `serve.py`) |
+| `MODEL_KEY` | unset | Bearer key for any OpenAI-compatible Chat Completions endpoint |
+| `MODEL_URL` | unset | Full HTTPS Chat Completions endpoint URL |
+| `MODEL_NAME` | unset | Model identifier (e.g., `openai/gpt-oss-20b`) |
+| `INPUT_USD_PER_M` | unset | Input token rate (USD per 1M tokens) for cost estimation |
+| `OUTPUT_USD_PER_M` | unset | Output token rate (USD per 1M tokens) for cost estimation |
+| `MODEL_MAX_CALLS_PER_HOUR` | `180` (when `PUBLIC_DEMO=1`) | Process-level hourly cap on model planning calls |
+| `BASE_URL` | `http://127.0.0.1:8765` | Target server URL for test and evaluation scripts |
+
+---
+
+## Authentication & HTTP API
+
+All `/mcp` and authenticated `/api/*` endpoints require `Authorization: Bearer <token>`. Sessions expire after 24 hours and only SHA-256 token digests are stored in SQLite.
+
+| Endpoint | Auth | Description |
+|---|---|---|
+| `POST /api/eval/token` | Public | Creates an isolated synthetic user from a `Profile` payload and returns `{"token": "..."}` |
+| `POST /api/signup` | Public | Registers an email/password account (`scrypt`) with a `Profile` and returns a bearer token |
+| `POST /api/login` | Public | Verifies credentials via constant-time `hmac.compare_digest` and returns a bearer token |
+| `GET /api/profile` | Bearer | Returns the authenticated user's profile (`diet`, `city`, `allergens`, `budget`, `address`, `lat`, `lng`) |
+| `PUT /api/profile` | Bearer | Updates profile, clears active cart/preview, abandons any imported group, and resets chat pending state |
+| `POST /api/chat` | Bearer | Streams NDJSON tool traces followed by the final conversational payload |
+| `GET /api/events/{oid}` | Bearer | Streams SSE order lifecycle status transitions via `track_order` |
+| `POST /api/group` | Bearer | Group ordering actions (`venues`, `create`, `join`, `view`, `set`, `import`) routed over MCP |
+| `POST /mcp` | Bearer | Streamable HTTP MCP endpoint |
+| `GET /healthz` | Public | Database connectivity and catalogue counts (`restaurants: 120`, `dishes: 3000`) |
+
+### Minting an Evaluation Token
+
+**PowerShell:**
+```powershell
+$body = '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
+$session = Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8765/api/eval/token" -ContentType "application/json" -Body $body
+$session.token
+```
+
+**curl:**
+```bash
+curl -s -X POST http://127.0.0.1:8765/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"city":"Bengaluru","diet":"veg","allergens":["peanut"],"budget":500}'
+```
+
+---
+
+## MCP Tools (19 Typed Tools)
+
+Every tool exposes typed Pydantic input and output schemas via `tools/list`.
+
+### Mandatory Core Tools (8)
+
+| Tool | Input Parameters | Output Schema | Responsibility |
+|---|---|---|---|
+| `search_restaurants` | `query: str = ""`, `cuisine: str = ""`, `veg: bool = False`, `max_price: int \| None = None`, `min_rating: float = 0`, `max_eta: int \| None = None`, `min_spice: int = 0`, `max_spice: int = 5`, `exclude: list[Allergen] \| None = None`, `jain: bool = False`, `restaurant_id: str = ""`, `restaurant_name: str = ""`, `dish_only: bool = False` | `Results` (`restaurants: list[Match]`) | Filter open local venues and safe dishes; ranks by cheapest matching safe dish (`price`, `eta`, `-rating`) |
+| `get_menu` | `restaurant_id: str` | `Menu` (`restaurant_id: str`, `items: list[Item]`) | Return diet- and allergen-eligible dishes with computed ETA for an open local restaurant |
+| `add_to_cart` | `dish_id: str`, `quantity: StrictInt = 1` (`1–99`) | `Cart` (`items`, `total`, `eta`, `address`, `exceeds_budget`, `requires_extra_confirmation`) | Validate dish eligibility, open status, single-restaurant rule, and strict integer quantity |
+| `view_cart` | *(none)* | `Cart` | Revalidate and return current authenticated cart, totals, ETA, and budget flags |
+| `preview_order` | *(none)* | `Preview` (`Cart` fields + `confirmation_id: str`, `expires_at: float`) | Validate non-empty cart and issue a 5-minute, single-use `confirmation_id` |
+| `place_order` | `confirmation_id: str`, `approve_budget: bool = False`, `second_confirmation: bool = False` | `Order` (`order_id: str`, `status: str`, `cart: Cart`) | Consume valid `confirmation_id`, enforce budget and >₹2,000 two-step confirmation, place order |
+| `track_order` | `order_id: str` | `Order` | Return owner-scoped simulated status (`PLACED` → `ACCEPTED` → `PREPARING` → `OUT_FOR_DELIVERY` → `DELIVERED` or `CANCELLED`, 15s/stage) |
+| `cancel_order` | `order_id: str` | `Order` | Cancel an order in `PLACED` or `ACCEPTED` (`stage < 2`); rejects once `PREPARING` begins |
+
+> **Shared Schema Notes:** `Allergen` = `"peanut" \| "tree_nut" \| "egg" \| "dairy" \| "soy" \| "shellfish" \| "gluten"`. `Diet` = `"veg" \| "jain" \| "eggetarian" \| "nonveg"`. `Item` includes `id`, `restaurant_id`, `name`, `veg_type`, `jain_friendly`, `allergens`, `price`, `spice_level` (`0–5`), `rating`, `prep_minutes`, `eta`, `quantity`. Restaurant `description` is omitted from all schemas.
+
+### Additional Tools (11)
+
+| Tool | Responsibility |
+|---|---|
+| `update_cart_item` | Update quantity, remove with `0`, or atomically swap with `replacement_id` |
+| `clear_cart` | Empty the personal cart (and abandon any imported group lock) |
+| `discard_preview` | Explicitly invalidate the active server-side preview quote |
+| `get_usual` | Suggest the user's most frequent (or latest) eligible non-cancelled single-dish order without modifying the cart |
+| `recommend_now` | Suggest up to 3 open, budget- and restriction-safe meals ranked for the current India time period |
+| `group_venues` | List open restaurants in the user's city that have at least one eligible dish |
+| `create_group` | Create a 30-minute shared basket invitation at an eligible restaurant |
+| `join_group` | Join an open same-city group (max 8 participants) via its invitation ID |
+| `view_group` | View participant subtotals, shared lines, and menu filtered by the intersection of member and host restrictions |
+| `set_group_item` | Add, update, or remove the caller's own item in an open group (enforcing 99-unit combined cap) |
+| `import_group_cart` | Host-only atomic transfer of the group basket into an empty personal cart, locking the group for checkout |
+
+---
+
+## Connecting MCP Inspector
+
+With the server running on `http://127.0.0.1:8765`, mint a synthetic token and run MCP Inspector CLI `2.21.0`:
+
+```powershell
+$body = '{"diet":"veg","city":"Bengaluru","allergens":["peanut"],"budget":500}'
+$session = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/eval/token" -Method Post -ContentType "application/json" -Body $body
+
+npx --yes @modelcontextprotocol/inspector@2.21.0 --cli "http://127.0.0.1:8765/mcp" `
+  --transport http --header "Authorization: Bearer $($session.token)" --method tools/list --format json
+
+npx --yes @modelcontextprotocol/inspector@2.21.0 --cli "http://127.0.0.1:8765/mcp" `
+  --transport http --header "Authorization: Bearer $($session.token)" --method tools/call `
+  --tool-name get_menu --tool-arg restaurant_id=R001 --format json
+```
+
+For the Inspector GUI, choose **Streamable HTTP**, set the URL to `http://127.0.0.1:8765/mcp` (or your HTTPS deployment URL), and add `Authorization: Bearer <token>`. Verified local Inspector output is recorded in [inspector-verification.json](file:///c:/ML/twiggy/inspector-verification.json) (all 19 tools discovered; `get_menu R001` returned 18 eligible items, including `D0001` while excluding peanut item `D0010` and non-veg item `D0002`).
+
+---
+
+## Guardrails & Confirmation Flow
+
+1. **Confirmation IDs Live in Code:** Language models cannot guarantee single-use, tamper-proof state transitions. `preview_order` writes a 300-second quote with a random `confirmation_id` to SQLite. Any cart change, profile edit, or explicit `"no"` (`discard_preview`) invalidates it. `place_order` validates ownership, expiry, and exact cart equality inside a `BEGIN IMMEDIATE` SQLite transaction before consuming the quote—preventing double-spend or concurrent race orders.
+2. **Budget & >₹2,000 Escalation:** Orders exceeding `profile.budget` fail with `BUDGET_APPROVAL_REQUIRED` unless `approve_budget=True` is explicitly confirmed. Orders strictly above ₹2,000 set `asked=True` on first attempt and require a second round-trip with `second_confirmation=True` (`SECOND_CONFIRMATION_REQUIRED`).
+3. **Mandatory Profile Enforcement:** Profile allergens (`peanut`, `tree_nut`, `egg`, `dairy`, `soy`, `shellfish`, `gluten`) and diet (`veg`, `jain`, `eggetarian`, `nonveg`) are enforced in `search_restaurants`, `get_menu`, `add_to_cart`, `update_cart_item`, `view_cart`, `preview_order`, `place_order`, and group basket operations—even if the prompt attempts to override them.
+4. **Prompt Injection Isolation:** Restaurant `description` text is omitted from all Pydantic response models (`Match`, `Menu`, `Venue`) and never passed to the LLM planner. Furthermore, `planner.py` exposes only a single schema-validated `plan_search` tool—never checkout, cart, or credential tools.
+
+---
+
+## Group Ordering & Bonus Features
+
+- **Group Ordering (`groups.py`):** A host picks an open venue and receives a random URL-safe invitation link (`#group=<id>`). Same-city guests join (up to 8 members), see menus intersecting their own and the host's dietary/allergen profiles, and add their own dishes without exposing personal addresses or tokens. Only the host can call `import_group_cart`, which freezes the group under `BEGIN IMMEDIATE`, validates participant restrictions again at quote and placement, and completes normal confirmation checkout.
+- **Time-of-Day Contextual Suggestions (`context_meals.py`):** Selecting **"For this time of day"** or typing `"suggest now"` / `"abhi kya khaun"` ranks 3 safe, open, in-budget meals tailored to the current India time period (`breakfast`, `lunch`, `evening snack`, `dinner`, `late-night meal`).
+- **Hinglish & Voice:** Supports Hinglish constraints (`teekha`, `moongfali nahi`, `ke andar`, `do kar do`) and browser-native speech recognition/synthesis (`index.html`).
+
+---
+
+## Evaluation Methodology & Measured Results
+
+### Submission Requirements Mapping
+
+| Requirement | Implementation | Verified By |
+|---|---|---|
+| **M1** Auth, profiles, 4 diets, allergens, budget, isolation | Salted `scrypt`, SHA-256 sessions, `Profile` validation, per-`uid` SQLite isolation (`main.py`, `commerce.py`) | `test_flow.py`, `test_adversarial.py` |
+| **M2** Search, filters, Haversine ETA, menu, cart, lifecycle | `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, 15s/stage order simulator, `is_open` enforcement | `test_flow.py`, `test_adversarial.py` |
+| **M3** Authenticated Streamable HTTP `/mcp`, typed schemas, `POST /api/eval/token` | `FastMCP` (`stateless_http=True`), Pydantic input/output schemas, 19 typed tools, Inspector CLI verified | `test_flow.py`, `inspector-verification.json` |
+| **M4** Multi-turn agent, cart edits, clarification, preview & consent | `genie.py` using loopback `ClientSession`, `make it two` / `cheaper` / `swap`, clarifying prompts, `preview_order` gate | `test_chat.py`, `test_ui.py` |
+| **M5** Code-level guardrails (allergens, diet, >₹2,000, prompt injection) | `conflict()`, `Store.quote()` / `Store.place()`, `SECOND_CONFIRMATION_REQUIRED`, `description` excluded, `plan_search`-only LLM | `test_flow.py`, `test_adversarial.py`, `test_planner.py` |
+| **M6** Automated evaluation of ≥25 intents with metrics | `evals.py` across all 40 intents with `--checkout` MCP verification, latency, tool calls, violations, token/cost tracking | `results-e2e-phase6-summary.json`, `results-live-phase3-summary.json` |
+| **G1–G3** Streaming trace, preference memory, SSE tracking | NDJSON tool trace (`POST /api/chat`), `get_usual` (`my usual`), SSE order updates (`GET /api/events/{oid}`) | `test_chat.py`, `test_ui.py` |
+| **Bonus** Voice, Hinglish, group ordering, time-of-day | Web Speech I/O (`index.html`), Hinglish rules (`genie.py`), shared basket links (`groups.py`), `recommend_now` (`context_meals.py`) | `test_groups.py`, `test_group_ui.py`, `test_chat.py` |
+
+### Full Regression Suite (`verify_all.py`)
+
+Run the complete isolated test suite (spawns a disposable server and temporary SQLite database without touching your working database or saved reports):
+
+```powershell
+.\.venv\Scripts\python.exe verify_all.py --browser
+```
+
+This runs 9 test suites plus a disposable end-to-end evaluation:
+- `test_flow.py` (auth, MCP schemas, all 8 prompt-injected restaurants, safety rejections, isolation, lifecycle, >₹2,000 flow)
+- `test_chat.py` (multi-turn budget conflicts, preference memory, Hinglish, suggestions, venue vs dish matching)
+- `test_planner.py` (mock provider boundary, token/cost tracking, fault fallback, venue numeric suffix guard)
+- `test_provider_flow.py` (end-to-end simulated provider HTTP/MCP integration)
+- `test_groups.py` (group creation, city/allergen/diet checks, host-only import, participant profile revalidation)
+- `test_adversarial.py` (expired/reused confirmation IDs, concurrent MCP race condition, strict invalid quantities, ₹2,000 vs ₹2,001 boundary, multi-allergen exclusions, timestamp-driven lifecycle)
+- `smoke_remote.py` (`/healthz`, SDK flow, guardrail & checkout smoke test)
+- `test_ui.py` & `test_group_ui.py` (Playwright tests across `1440×900` desktop, `390×844` mobile, and two-browser group invitation checkout)
+
+### 40-Intent Evaluation Results
+
+`evals.py` evaluates all 40 scenarios in `data/intents.json` over `POST /api/chat` and verifies persisted carts/orders independently via MCP (`--checkout`).
+
+| Evaluation Run | Mode | Passed | Unmatched (Catalogue) | Failed | Violations | Eligible Checkouts | Model / Fallback / Local | Tokens (In / Out) | Cost (USD) | Mean / P95 Turn Latency | Report File |
+|---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---|
+| **Offline End-to-End** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 0 / 0 | \$0 | 844.78 ms / 1620.67 ms | [results-e2e-phase6-summary.json](file:///c:/ML/twiggy/results-e2e-phase6-summary.json) |
+| **Offline E2E (Packaged Baseline)** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 0 / 0 | \$0 | 136.66 ms / 223.45 ms | [results-e2e-summary.json](file:///c:/ML/twiggy/results-e2e-summary.json) |
+| **Live Groq (0 Fallbacks, `--delay 8`)** | Groq `openai/gpt-oss-20b` | **34 / 40 (85%)** | 6 | 0 | **0** | *First-turn mode* | **34 / 0 / 6** | 21,832 / 1,741 | **\$0.0043382** | 1484.36 ms / 1950.64 ms | [results-live-phase3-summary.json](file:///c:/ML/twiggy/results-live-phase3-summary.json) |
+| **Live Groq E2E (`--delay 12`, Quota-Limited)** | Groq + Fallback | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | **2 / 32 (`http_429`) / 6** | 1,296 / 174 | Unknown (`32` missing) | 1956.87 ms / 2776.77 ms | [results-live-e2e-phase6-summary.json](file:///c:/ML/twiggy/results-live-e2e-phase6-summary.json) |
+
+*Note on the two live runs:* The live run with `--delay 8` completed all 34 model-planned searches on `openai/gpt-oss-20b` with 0 fallbacks before checkout evaluation (`--checkout`) was added. The subsequent `--checkout --live --delay 12` run hit Groq's `http_429` rate/daily quota after 2 model calls; the remaining 32 searches safely fell back to deterministic local rules with 0 violations and 17/17 checkouts passing. Both reports are preserved honestly.
+
+### Known Limitations & Catalogue Mismatches
+
+All 6 `NO_MATCH` outcomes in `data/intents.json` correspond to items genuinely absent from the bundled dataset (verified in `catalogue_missing()`):
+- **Intent 5:** Pune has no Paneer Biryani (high-value >₹2,000 confirmation is tested separately against Hyderabad item `D0087`).
+- **Intent 6:** `Spice House 7` does not exist in `data/restaurants.json` (`R007` is `Dosa Junction 7`).
+- **Intents 15 & 29:** Delhi and Pune have no Chicken Biryani.
+- **Intents 20 & 34:** Mumbai and Hyderabad have no `Desserts` cuisine restaurants.
+
+Additional architectural tradeoffs:
+- Dialogue state (`states`, `locks`) and hourly rate-limit buckets live in process memory, requiring a **single Uvicorn worker** (`workers=1`).
+- The chat UI proposes one item (or 3 numbered suggestions) per turn; multi-item personal carts can be assembled via MCP tools or group ordering.
+- Simulated ETA uses Haversine distance at 25 km/h from city centers when user coordinates are omitted; all payments and delivery progress are simulated.
+
+---
+
+## Deployment
+
+See [DEPLOYMENT.md](file:///c:/ML/twiggy/DEPLOYMENT.md) for full instructions. Summary for containerized hosting (e.g., Railway, Render, Fly.io):
+
+1. Deploy using the included [Dockerfile](file:///c:/ML/twiggy/Dockerfile) (`CMD ["python", "serve.py"]`, single instance, single worker).
+2. Mount a writable persistent volume at `/data` (UID `10001`).
+3. Configure environment variables:
+   - `PUBLIC_HOST=<your-assigned-hostname>` (no scheme or path)
+   - `PUBLIC_DEMO=1`
+   - `TWIGGY_DB=/data/twiggy.db`
+   - `GROQ_API_KEY=<secret>` (stored in provider secret settings)
+   - `MODEL_MAX_CALLS_PER_HOUR=180`
+4. Verify `/healthz` returns `{"status":"ok","catalogue":{"restaurants":120,"dishes":3000}}` and run `smoke_remote.py` against your public HTTPS URL:
+
+```powershell
+$env:BASE_URL = "https://your-assigned-hostname"
+.\.venv\Scripts\python.exe smoke_remote.py
+```
+
+For further system design details and walkthrough Q&A, see [ARCHITECTURE.md](file:///c:/ML/twiggy/ARCHITECTURE.md).

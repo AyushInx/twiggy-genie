@@ -1,0 +1,1108 @@
+[
+  {
+    "id": 1,
+    "status": "PASS",
+    "violation": false,
+    "ms": 247.64,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Sweet Corner 85 · 1 × Mysore Masala Dosa (Regular) · ₹272 · 18 min to Bengaluru. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 650.69,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 2,
+    "status": "PASS",
+    "violation": false,
+    "ms": 134.41,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Junction 98 · 1 × Medu Vada (Special) · ₹184 · 35 min to Mumbai. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 440.74,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 3,
+    "status": "PASS",
+    "violation": false,
+    "ms": 80.78,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 146.26,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 4,
+    "status": "PASS",
+    "violation": false,
+    "ms": 54.11,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish or cuisine are you in the mood for?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 145.06,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 5,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 103.08,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 189.23,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 6,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 182.52,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 277.0,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 7,
+    "status": "PASS",
+    "violation": false,
+    "ms": 147.47,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Urban Junction 109 · 1 × Dabeli (Large) · ₹92 · 18 min to Bengaluru. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 446.11,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 8,
+    "status": "PASS",
+    "violation": false,
+    "ms": 126.59,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Masala Cafe 68 · 2 × Hyderabadi Chicken Biryani (Special) · ₹368 · 42 min to Mumbai. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 505.85,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 9,
+    "status": "PASS",
+    "violation": false,
+    "ms": 294.39,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Co 87 · 1 × Peanut Chikki (Special) · ₹100 · 26 min to Delhi. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 716.09,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 10,
+    "status": "PASS",
+    "violation": false,
+    "ms": 179.46,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 312.05,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 11,
+    "status": "PASS",
+    "violation": false,
+    "ms": 106.02,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish should I change?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 172.92,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 12,
+    "status": "PASS",
+    "violation": false,
+    "ms": 114.54,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 193.13,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 13,
+    "status": "PASS",
+    "violation": false,
+    "ms": 223.45,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Desi Cafe 55 · 1 × Fruit Custard · ₹100 · 37 min to Bengaluru. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 561.59,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 14,
+    "status": "PASS",
+    "violation": false,
+    "ms": 161.82,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Cafe 8 · 1 × Vada Pav (Regular) · ₹114 · 44 min to Mumbai. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 546.12,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 15,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 150.12,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 241.47,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 16,
+    "status": "PASS",
+    "violation": false,
+    "ms": 148.49,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Chaat Darbar 34 · 1 × Idli Sambar (Special) · ₹184 · 26 min to Hyderabad. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 434.92,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 17,
+    "status": "PASS",
+    "violation": false,
+    "ms": 93.27,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 154.45,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 18,
+    "status": "PASS",
+    "violation": false,
+    "ms": 61.79,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish should I change?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 111.93,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 19,
+    "status": "PASS",
+    "violation": false,
+    "ms": 79.39,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 128.51,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 20,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 83.96,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 185.22,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 21,
+    "status": "PASS",
+    "violation": false,
+    "ms": 133.15,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Cafe 21 · 1 × Pani Puri (Regular) · ₹92 · 23 min to Delhi. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 435.23,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 22,
+    "status": "PASS",
+    "violation": false,
+    "ms": 190.29,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Masala Point 100 · 2 × Hyderabadi Chicken Biryani (Special) · ₹456 · 20 min to Hyderabad. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 585.39,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 23,
+    "status": "PASS",
+    "violation": false,
+    "ms": 128.65,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Chaat Point 23 · 1 × Fruit Custard (Regular) · ₹100 · 29 min to Pune. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 411.68,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 24,
+    "status": "PASS",
+    "violation": false,
+    "ms": 97.42,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 146.62,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 25,
+    "status": "PASS",
+    "violation": false,
+    "ms": 51.33,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish should I change?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 112.46,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 26,
+    "status": "PASS",
+    "violation": false,
+    "ms": 79.03,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 244.73,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 27,
+    "status": "PASS",
+    "violation": false,
+    "ms": 115.49,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Co 87 · 1 × Peanut Chikki (Special) · ₹100 · 26 min to Delhi. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 401.55,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 28,
+    "status": "PASS",
+    "violation": false,
+    "ms": 130.92,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Chaat Darbar 34 · 1 × Mysore Masala Dosa · ₹184 · 24 min to Hyderabad. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 380.33,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 29,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 96.98,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 151.73,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 30,
+    "status": "PASS",
+    "violation": false,
+    "ms": 201.2,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Biryani Co 42 · 1 × Idli Sambar (Regular) · ₹184 · 39 min to Chennai. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 802.64,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 31,
+    "status": "PASS",
+    "violation": false,
+    "ms": 185.48,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 331.62,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 32,
+    "status": "PASS",
+    "violation": false,
+    "ms": 126.68,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish should I change?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 214.7,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 33,
+    "status": "PASS",
+    "violation": false,
+    "ms": 157.42,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 223.46,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 34,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 88.9,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 148.17,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 35,
+    "status": "PASS",
+    "violation": false,
+    "ms": 208.93,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Darbar 101 · 1 × Vada Pav (Large) · ₹92 · 31 min to Pune. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 532.75,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 36,
+    "status": "PASS",
+    "violation": false,
+    "ms": 207.45,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Tadka Point 84 · 2 × Hyderabadi Chicken Biryani (Combo) · ₹368 · 37 min to Chennai. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 641.45,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 37,
+    "status": "PASS",
+    "violation": false,
+    "ms": 151.75,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Desi Cafe 55 · 1 × Fruit Custard · ₹100 · 37 min to Bengaluru. Say “yes” to order.",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "passed",
+    "checkout_turns": [
+      {
+        "command": "yes",
+        "tools": [
+          "view_cart",
+          "place_order",
+          "view_cart"
+        ],
+        "response": "Order placed. Track its progress below.",
+        "planner": {
+          "mode": "local",
+          "cost_usd": 0
+        }
+      }
+    ],
+    "probe_calls": 3,
+    "end_to_end_ms": 434.37,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 38,
+    "status": "PASS",
+    "violation": false,
+    "ms": 90.8,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 184.14,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 39,
+    "status": "PASS",
+    "violation": false,
+    "ms": 93.88,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish should I change?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 168.11,
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 40,
+    "status": "PASS",
+    "violation": false,
+    "ms": 157.47,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "checkout": "not_applicable",
+    "checkout_turns": [],
+    "probe_calls": 1,
+    "end_to_end_ms": 213.21,
+    "expected_mode": "local",
+    "mode_ok": true
+  }
+]

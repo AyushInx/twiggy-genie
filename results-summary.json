@@ -1,0 +1,32 @@
+{
+  "requested": "offline",
+  "completed": 40,
+  "passed": 34,
+  "unmatched": [
+    5,
+    6,
+    15,
+    20,
+    29,
+    34
+  ],
+  "failed": [],
+  "violations": 0,
+  "modes": {
+    "local": 40
+  },
+  "unexpected_modes": [],
+  "mean_calls": 2.7,
+  "mean_ms": 134.96,
+  "p95_ms": 203.86,
+  "input_tokens_reported": 0,
+  "output_tokens_reported": 0,
+  "missing_costs": 0,
+  "estimated_usd": 0,
+  "checkout_mode": false,
+  "checkout_passed": 0,
+  "checkout_failed": 0,
+  "mean_e2e_ms": 135.14,
+  "mean_agent_calls_including_checkout": 2.7,
+  "mean_independent_probe_calls": 0
+}

@@ -1,0 +1,14 @@
+*.db*
+.venv/
+__pycache__/
+.env
+.env.*
+.ruff_cache/
+results-live*-partial.json
+!.env.example
+*.zip
+*.log
+*.pyc
+*.tmp
+*.bak
+.pytest_cache/

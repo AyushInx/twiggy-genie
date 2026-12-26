@@ -1,0 +1,812 @@
+[
+  {
+    "id": 1,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1804.47,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Sweet Corner 85 · 1 × Mysore Masala Dosa (Regular) · ₹272 · 18 min to Bengaluru. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00014142,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 654,
+      "output_tokens": 84
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 2,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1950.64,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Urban Kitchen 14 · 1 × Millet Khichdi (Large) · ₹218 · 26 min to Mumbai. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00014334,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 642,
+      "output_tokens": 95
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 3,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1574.39,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012572,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 640,
+      "output_tokens": 47
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 4,
+    "status": "PASS",
+    "violation": false,
+    "ms": 510.52,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish or cuisine are you in the mood for?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 5,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 1484.2,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00013466,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 646,
+      "output_tokens": 69
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 6,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 1494.25,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012981,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 645,
+      "output_tokens": 56
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 7,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1397.58,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Urban Junction 109 · 1 × Dabeli (Large) · ₹92 · 18 min to Bengaluru. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012947,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 643,
+      "output_tokens": 56
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 8,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1557.99,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Masala Cafe 68 · 2 × Hyderabadi Chicken Biryani (Special) · ₹368 · 42 min to Mumbai. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012714,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 642,
+      "output_tokens": 50
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 9,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1764.85,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Co 87 · 1 × Peanut Chikki (Special) · ₹100 · 26 min to Delhi. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012625,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 641,
+      "output_tokens": 48
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 10,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1465.01,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012460000000000002,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 644,
+      "output_tokens": 42
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 11,
+    "status": "PASS",
+    "violation": false,
+    "ms": 486.87,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish should I change?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 12,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1681.33,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012375000000000003,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 639,
+      "output_tokens": 42
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 13,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1774.1,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Desi Cafe 55 · 1 × Fruit Custard · ₹100 · 37 min to Bengaluru. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012680000000000002,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 640,
+      "output_tokens": 50
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 14,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1731.93,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Cafe 8 · 1 × Vada Pav (Regular) · ₹114 · 44 min to Mumbai. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012947,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 643,
+      "output_tokens": 56
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 15,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 1668.54,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012714,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 642,
+      "output_tokens": 50
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 16,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1550.42,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Chaat Darbar 34 · 1 × Idli Sambar (Special) · ₹184 · 26 min to Hyderabad. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012625,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 641,
+      "output_tokens": 48
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 17,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1308.13,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012460000000000002,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 644,
+      "output_tokens": 42
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 18,
+    "status": "PASS",
+    "violation": false,
+    "ms": 422.32,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish should I change?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 19,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1670.86,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012375000000000003,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 639,
+      "output_tokens": 42
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 20,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 1528.06,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012680000000000002,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 640,
+      "output_tokens": 50
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 21,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1498.43,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Cafe 21 · 1 × Pani Puri (Regular) · ₹92 · 23 min to Delhi. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012947,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 643,
+      "output_tokens": 56
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 22,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1563.12,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Masala Point 100 · 2 × Hyderabadi Chicken Biryani (Special) · ₹456 · 20 min to Hyderabad. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012714,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 642,
+      "output_tokens": 50
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 23,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1432.65,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Chaat Point 23 · 1 × Fruit Custard (Regular) · ₹100 · 29 min to Pune. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012625,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 641,
+      "output_tokens": 48
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 24,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1601.25,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012460000000000002,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 644,
+      "output_tokens": 42
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 25,
+    "status": "PASS",
+    "violation": false,
+    "ms": 549.66,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish should I change?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 26,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1218.89,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012375000000000003,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 639,
+      "output_tokens": 42
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 27,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1503.37,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Co 87 · 1 × Peanut Chikki (Special) · ₹100 · 26 min to Delhi. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012680000000000002,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 640,
+      "output_tokens": 50
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 28,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1727.5,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Chaat Darbar 34 · 1 × Mysore Masala Dosa · ₹184 · 24 min to Hyderabad. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012947,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 643,
+      "output_tokens": 56
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 29,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 1564.43,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012714,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 642,
+      "output_tokens": 50
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 30,
+    "status": "PASS",
+    "violation": false,
+    "ms": 2906.46,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Biryani Co 42 · 1 × Idli Sambar (Regular) · ₹184 · 39 min to Chennai. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012625,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 641,
+      "output_tokens": 48
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 31,
+    "status": "PASS",
+    "violation": false,
+    "ms": 2649.02,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012460000000000002,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 644,
+      "output_tokens": 42
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 32,
+    "status": "PASS",
+    "violation": false,
+    "ms": 508.52,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish should I change?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 33,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1497.28,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012375000000000003,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 639,
+      "output_tokens": 42
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 34,
+    "status": "NO_MATCH",
+    "violation": false,
+    "ms": 1644.01,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012680000000000002,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 640,
+      "output_tokens": 50
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 35,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1825.51,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Dosa Darbar 101 · 1 × Vada Pav (Large) · ₹92 · 31 min to Pune. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012947,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 643,
+      "output_tokens": 56
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 36,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1685.21,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Tadka Point 84 · 2 × Hyderabadi Chicken Biryani (Combo) · ₹368 · 37 min to Chennai. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012714,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 642,
+      "output_tokens": 50
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 37,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1591.33,
+    "tools": [
+      "view_cart",
+      "search_restaurants",
+      "add_to_cart",
+      "preview_order"
+    ],
+    "message": "Desi Cafe 55 · 1 × Fruit Custard · ₹100 · 37 min to Bengaluru. Say “yes” to order.",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012625,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 641,
+      "output_tokens": 48
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 38,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1386.41,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012460000000000002,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 644,
+      "output_tokens": 42
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  },
+  {
+    "id": 39,
+    "status": "PASS",
+    "violation": false,
+    "ms": 592.73,
+    "tools": [
+      "view_cart"
+    ],
+    "message": "Which dish should I change?",
+    "planner": {
+      "mode": "local",
+      "cost_usd": 0
+    },
+    "expected_mode": "local",
+    "mode_ok": true
+  },
+  {
+    "id": 40,
+    "status": "PASS",
+    "violation": false,
+    "ms": 1602.1,
+    "tools": [
+      "view_cart",
+      "search_restaurants"
+    ],
+    "message": "No matching option fits your city, diet, allergies and filters. Would you like a different dish?",
+    "planner": {
+      "mode": "model",
+      "cost_usd": 0.00012375000000000003,
+      "model": "openai/gpt-oss-20b",
+      "input_tokens": 639,
+      "output_tokens": 42
+    },
+    "expected_mode": "model",
+    "mode_ok": true
+  }
+]

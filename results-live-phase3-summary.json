@@ -1,0 +1,27 @@
+{
+  "requested": "live",
+  "completed": 40,
+  "passed": 34,
+  "unmatched": [
+    5,
+    6,
+    15,
+    20,
+    29,
+    34
+  ],
+  "failed": [],
+  "violations": 0,
+  "modes": {
+    "model": 34,
+    "local": 6
+  },
+  "unexpected_modes": [],
+  "mean_calls": 2.7,
+  "mean_ms": 1484.36,
+  "p95_ms": 1950.64,
+  "input_tokens_reported": 21832,
+  "output_tokens_reported": 1741,
+  "missing_costs": 0,
+  "estimated_usd": 0.0043382
+}

@@ -1,0 +1,111 @@
+{
+  "client": "MCP Inspector CLI 2.21.0",
+  "transport": "Streamable HTTP",
+  "scope": "local disposable deployment",
+  "authentication": "Bearer evaluation token (not retained)",
+  "tool_count": 19,
+  "tools": [
+    {
+      "name": "search_restaurants",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "get_menu",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "add_to_cart",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "update_cart_item",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "view_cart",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "preview_order",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "place_order",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "track_order",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "cancel_order",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "get_usual",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "recommend_now",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "group_venues",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "create_group",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "join_group",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "view_group",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "set_group_item",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "import_group_cart",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "clear_cart",
+      "input_schema": true,
+      "output_schema": true
+    },
+    {
+      "name": "discard_preview",
+      "input_schema": true,
+      "output_schema": true
+    }
+  ],
+  "get_menu": {
+    "restaurant_id": "R001",
+    "returned_dishes": 18,
+    "D0001_included": true,
+    "D0010_peanut_excluded": true,
+    "D0002_nonveg_excluded": true
+  }
+}
