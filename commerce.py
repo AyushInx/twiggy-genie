@@ -87,6 +87,7 @@ with transaction() as db:
     CREATE TABLE IF NOT EXISTS group_members(gid TEXT NOT NULL,uid INTEGER NOT NULL,number INTEGER NOT NULL,PRIMARY KEY(gid,uid),UNIQUE(gid,number));
     CREATE TABLE IF NOT EXISTS group_items(gid TEXT NOT NULL,uid INTEGER NOT NULL,dish_id TEXT NOT NULL,quantity INTEGER NOT NULL,PRIMARY KEY(gid,uid,dish_id));
     CREATE TABLE IF NOT EXISTS group_imports(host INTEGER PRIMARY KEY,gid TEXT NOT NULL UNIQUE,snapshot TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS chat_restrictions(uid INTEGER PRIMARY KEY,data TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires);
     CREATE INDEX IF NOT EXISTS orders_user_created ON orders(uid,created);
     CREATE INDEX IF NOT EXISTS groups_host ON groups(host);
@@ -98,6 +99,44 @@ with transaction() as db:
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def _empty_chat_restrictions():
+    return {"exclude": [], "unsupported": [], "veg": False, "jain": False}
+
+
+def load_chat_restrictions(db, uid):
+    row = db.execute("SELECT data FROM chat_restrictions WHERE uid=?", (uid,)).fetchone()
+    if not row:
+        return _empty_chat_restrictions()
+    raw = json.loads(row[0] or "{}")
+    return {
+        "exclude": list(dict.fromkeys(raw.get("exclude", []))),
+        "unsupported": list(dict.fromkeys(raw.get("unsupported", []))),
+        "veg": bool(raw.get("veg", False)),
+        "jain": bool(raw.get("jain", False)),
+    }
+
+
+def save_chat_restrictions(db, uid, data):
+    clean = {
+        "exclude": list(dict.fromkeys(data.get("exclude", []))),
+        "unsupported": list(dict.fromkeys(data.get("unsupported", []))),
+        "veg": bool(data.get("veg", False)),
+        "jain": bool(data.get("jain", False)),
+    }
+    if any((clean["exclude"], clean["unsupported"], clean["veg"], clean["jain"])):
+        db.execute(
+            "INSERT OR REPLACE INTO chat_restrictions(uid,data) VALUES(?,?)",
+            (uid, json.dumps(clean)),
+        )
+    else:
+        db.execute("DELETE FROM chat_restrictions WHERE uid=?", (uid,))
+    return clean
+
+
+def clear_chat_restrictions(db, uid):
+    db.execute("DELETE FROM chat_restrictions WHERE uid=?", (uid,))
 
 
 def conflict(d, p):
@@ -229,8 +268,30 @@ class Store:
         )
         return result
 
+    def _check_chat_restrictions(self):
+        cr = load_chat_restrictions(self.db, self.uid)
+        require(
+            not cr["unsupported"],
+            "UNSUPPORTED_ALLERGEN_UNRESOLVED:" + ",".join(cr["unsupported"]),
+        )
+        for key in self.cart:
+            d = dishes[key]
+            require(
+                not (set(d["allergens"]) & set(cr["exclude"])),
+                "ALLERGEN_CONFLICT",
+            )
+            require(
+                not (cr["jain"] and (not d["jain_friendly"] or d["veg_type"] != "veg")),
+                "DIET_CONFLICT",
+            )
+            require(
+                not (cr["veg"] and d["veg_type"] != "veg"),
+                "DIET_CONFLICT",
+            )
+
     def quote(self):
         require(self.cart, "EMPTY_CART")
+        self._check_chat_restrictions()
         from groups import checkout_check
         checkout_check(self)
         q = Preview(
@@ -249,6 +310,7 @@ class Store:
             q and q["confirmation_id"] == key and q["expires_at"] > time.time(),
             "INVALID_OR_EXPIRED_CONFIRMATION",
         )
+        self._check_chat_restrictions()
         from groups import checkout_check
         checkout_check(self)
         cart = self.summary()

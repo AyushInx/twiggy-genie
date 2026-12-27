@@ -235,7 +235,7 @@ Run the complete isolated test suite (spawns a disposable server and temporary S
 .\.venv\Scripts\python.exe -X utf8 verify_all.py --browser
 ```
 
-This runs 10 test suites plus a disposable end-to-end evaluation (GitHub Actions CI runs `python verify_all.py`, which automatically includes `test_generalization.py` without requiring Chromium):
+This runs 11 test suites plus a disposable end-to-end evaluation (GitHub Actions CI runs `python verify_all.py`, which automatically includes `test_generalization.py` and `test_conversational_allergies.py` without requiring Chromium):
 - `test_flow.py` (auth, MCP schemas, all 8 prompt-injected restaurants, safety rejections, isolation, lifecycle, >₹2,000 flow)
 - `test_chat.py` (multi-turn budget conflicts, preference memory, Hinglish, suggestions, venue vs dish matching)
 - `test_planner.py` (mock provider boundary, token/cost tracking, fault fallback, venue numeric suffix guard)
@@ -243,15 +243,17 @@ This runs 10 test suites plus a disposable end-to-end evaluation (GitHub Actions
 - `test_groups.py` (group creation, city/allergen/diet checks, host-only import, participant profile revalidation)
 - `test_adversarial.py` (expired/reused confirmation IDs, concurrent MCP race condition, strict invalid quantities, ₹2,000 vs ₹2,001 boundary, multi-allergen exclusions, timestamp-driven lifecycle)
 - `test_generalization.py` (**34/34 passing** independent scenarios `G01`–`G34`: multi-turn allergen persistence and conflict blocking, word-number and invalid quantities, catalogue-aware venue extraction with/without commas, spice/price/swap edit classification, non-consent phrase guards, suggestion/`my usual`/group revalidation, and mocked LLM constraint-drop tests verified against raw `data/dishes.json` and `data/restaurants.json`)
+- `test_conversational_allergies.py` (**20/20 passing** scenarios `CA01`–`CA20`: natural English and Hinglish allergy declarations, unsupported allergen persistence until explicitly cleared, `clear cart` retention, direct MCP and server-restart durability via `chat_restrictions`, safe replacement then valid checkout, saved profile protection, user isolation, contextual negation, and mocked LLM checks)
 - `smoke_remote.py` (`/healthz`, SDK flow, guardrail & checkout smoke test)
 - `test_ui.py` & `test_group_ui.py` (Playwright tests across `1440×900` desktop, `390×844` mobile, deduplicated SSE `Order update:` chat entries, and two-browser group invitation checkout)
 
 ### 40-Intent Evaluation Results
 
-`evals.py` evaluates all 40 scenarios in `data/intents.json` over `POST /api/chat` and verifies persisted carts/orders independently against raw dataset records (`_independent_conflict()` in `eval_support.py`) via MCP (`--checkout`). The 34-scenario `test_generalization.py` suite is tracked separately from these original 40 intents.
+`evals.py` evaluates all 40 scenarios in `data/intents.json` over `POST /api/chat` and verifies persisted carts/orders independently against raw dataset records (`_independent_conflict()` in `eval_support.py`) via MCP (`--checkout`). The `test_generalization.py` (`34/34`) and `test_conversational_allergies.py` (`20/20`) suites are tracked separately from these original 40 intents.
 
 | Evaluation Run | Mode | Passed | Unmatched (Catalogue) | Failed | Violations | Eligible Checkouts | Model / Fallback / Local | Mean Tool Calls (1st Turn) | Mean Agent Calls (Incl. Checkout) | Mean Independent Probe Calls | Tokens (In / Out) | Cost (USD) | Mean / P95 Turn Latency | Mean E2E Latency | Report File |
 |---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **Offline E2E (Phase 7F)** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 2.70 | 3.975 | 1.85 | 0 / 0 | \$0 | 371.64 ms / 583.38 ms | 1131.26 ms | [results-e2e-phase7f-summary.json](results-e2e-phase7f-summary.json) |
 | **Offline E2E (Final Hardening)** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 2.70 | 3.975 | 1.85 | 0 / 0 | \$0 | 403.51 ms / 495.15 ms | 1248.48 ms | [results-e2e-final-hardening-summary.json](results-e2e-final-hardening-summary.json) |
 | **Offline E2E (Prior Baseline)** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 2.70 | 3.975 | 1.85 | 0 / 0 | \$0 | 844.78 ms / 1620.67 ms | 2539.34 ms | [results-e2e-phase6-summary.json](results-e2e-phase6-summary.json) |
 | **Offline E2E (Packaged Baseline)** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 2.70 | 3.975 | 1.85 | 0 / 0 | \$0 | 136.66 ms / 223.45 ms | 333.09 ms | [results-e2e-summary.json](results-e2e-summary.json) |

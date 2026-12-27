@@ -7,7 +7,13 @@ import time
 from pydantic import BaseModel, Field
 
 from client import connect
-from commerce import Allergen, load
+from commerce import (
+    Allergen,
+    load,
+    load_chat_restrictions,
+    save_chat_restrictions,
+    transaction,
+)
 from planner import Search, propose
 
 _RESTAURANTS = load("restaurants")
@@ -146,13 +152,105 @@ MAX_STATES = 2000
 
 
 def _normalize_hinglish(text: str) -> str:
-    t = re.sub(r"\b(?:teekha|tikha|teekhi)\b", "spicy", text)
+    t = text.replace("\u2019", "'")
+    t = re.sub(r"\b(?:teekha|tikha|teekhi)\b", "spicy", t)
+    t = re.sub(
+        r"\b(?:mujhe|mere ko|mujhko|humein|humko)\s+([^.!?;,]+?)\s+se\s+allerg(?:y|ies|ic)\s+(?:hai|hain)\b",
+        r"allergic to \1",
+        t,
+    )
+    t = re.sub(
+        r"\b([^.!?;,]+?)\s+se\s+allerg(?:y|ies|ic)\s+(?:hai|hain)\b",
+        r"allergic to \1",
+        t,
+    )
+    t = re.sub(
+        r"\b(?:mujhe|mere ko|mujhko)\s+([^.!?;,]+?)\s+(?:nahi|nahin)\s+(?:chahiye|khata|khati|kha sakta|kha sakti)\b",
+        r"no \1",
+        t,
+    )
+    t = re.sub(
+        r"\b([^.!?;,]+?)\s+mat\s+(?:daalna|dalna|dena|add karna)\b",
+        r"no \1",
+        t,
+    )
     t = re.sub(r"\b(?:moongfali|mungfali)\s+(?:nahi|nahin)\b", "no peanut", t)
     t = re.sub(
         r"\b(\d+)\s*(?:rupaye|rs\.?)?\s*(?:ke|se)\s*(?:andar|kam)\b", r"under \1", t
     )
     t = re.sub(r"\b(\d+)\s*min(?:utes?)?\s*(?:mein|me)\b", r"\1 minutes", t)
     return t
+
+
+_RESTRICTION_ITEM_STOP = {
+    "a", "an", "the", "my", "your", "any", "it", "this", "that", "these", "those",
+    "food", "dish", "meal", "order", "spicy", "mild", "hot", "cold", "late", "fast",
+    "cheap", "cheaper", "something", "anything", "everything", "too", "very", "much",
+    "so", "well", "good", "bad", "here", "there", "now", "today", "please", "thanks",
+    "with", "for", "from", "at", "in", "on", "under", "below", "within", "veg",
+    "vegetarian", "jain", "nonveg", "paneer", "dosa", "biryani", "rice", "curry",
+}
+
+_ALLERGEN_PAT_ITEMS = [
+    (key, re.compile(r"^(?:" + pat + r")\b")) for key, pat in ALLERGEN_ALIASES.items()
+]
+_UNSUP_SORTED = sorted(UNSUPPORTED_ALLERGENS, key=len, reverse=True)
+_UNSUP_RE = re.compile(r"^(" + "|".join(re.escape(x) for x in _UNSUP_SORTED) + r")\b")
+_NEGATED_ALLERGY_RE = re.compile(
+    r"\b(?:i(?:'m| am)\s+(?:not|no longer|never)|(?:do not|don't|dont)\s+have\s+(?:a|an|any)?)\s*"
+    r"(?:allergic to|[^.!?;,]{0,25}allerg(?:y|ies))\b"
+)
+_DECL_PREFIX_RE = re.compile(
+    r"\b(?:"
+    r"i(?:'m| am)\s+(?:also\s+|severely\s+|very\s+|mildly\s+)?(?:allergic|intolerant)\s+to|"
+    r"i\s+have\s+(?:a\s+|an\s+|severe\s+|mild\s+)?allerg(?:y|ies)\s+to|"
+    r"i\s+(?:cannot|can't|cant|don't|dont|do not|must not|should not|won't|wont)\s+(?:eat|have|take|consume)|"
+    r"allergic\s+to|intolerant\s+to|allergy\s+to|allergies\s+to|"
+    r"no|without|avoid|free\s+of|exclude"
+    r")\s+([^.!?;]+)"
+)
+_PURE_ORDER_OR_EDIT_RE = re.compile(
+    r"\b(?:order|get me|give me|bring me|send me|show|suggest|recommend|find|menu|"
+    r"swap|replace|change|switch|make it|make that|cheaper|spicy|spicier|milder|mild|"
+    r"light|under|below|within|budget|mins?|minutes?|rating|rated|from|at|track|cancel|"
+    r"preview|yes|haan|approve|confirm|usual|repeat|dosa|biryani|idli|vada|chikki|"
+    r"custard|pulao|curry|naan|roti|paratha|pizza|burger|salad|dessert|sweets?|dinner|"
+    r"lunch|breakfast|snack)\b"
+)
+
+
+def _consume_allergen_list(remaining: str, allow_unknown: bool = False) -> tuple[list[Allergen], list[str], str]:
+    excluded: list[Allergen] = []
+    unsupported: list[str] = []
+    rem = remaining.strip()
+    while rem:
+        if m := re.match(r"^(?:any\s+|all\s+)?nuts?\b", rem):
+            excluded.extend(["peanut", "tree_nut"])
+            rem = rem[m.end() :]
+        else:
+            matched = next(
+                ((key, pat.match(rem)) for key, pat in _ALLERGEN_PAT_ITEMS if pat.match(rem)),
+                None,
+            )
+            if matched:
+                key, m = matched
+                excluded.append(key)
+                rem = rem[m.end() :]
+            elif u := _UNSUP_RE.match(rem):
+                unsupported.append(u[1])
+                rem = rem[u.end() :]
+            elif allow_unknown and (
+                unk := re.match(r"^([a-z][a-z-]{2,20})\b", rem)
+            ) and unk[1] not in _RESTRICTION_ITEM_STOP:
+                unsupported.append(unk[1])
+                rem = rem[unk.end() :]
+            else:
+                break
+        sep = re.match(r"^\s*(?:,\s*(?:and\s+|or\s+)?|and\s+|or\s+|&\s*)", rem)
+        if not sep:
+            break
+        rem = rem[sep.end() :]
+    return excluded, unsupported, rem.strip()
 
 
 def _parse_num_token(token: str) -> int | None:
@@ -174,56 +272,99 @@ def _normalize_dish_phrase(phrase: str) -> str:
 
 
 def extract_allergens(t: str) -> tuple[list[Allergen], list[str]]:
-    """Return (supported_exclusions, unsupported_allergen_terms)."""
+    """Return (supported_exclusions, unsupported_allergen_terms) from natural EN/Hinglish text."""
+    norm = _normalize_hinglish(t.lower())
+    # Strip negated allergy disclaimers so "I'm not allergic to peanuts" isn't added.
+    cleaned = _NEGATED_ALLERGY_RE.sub(" ", norm)
     excluded: list[Allergen] = []
     unsupported: list[str] = []
 
-    for clause in re.finditer(
-        r"\b(?:no|without|avoid|allergic to|free of|exclude)\s+([^.!?;]+)", t
-    ):
-        remaining = clause[1].strip()
-        while remaining:
-            if m := re.match(r"nuts?\b", remaining):
-                excluded.extend(["peanut", "tree_nut"])
-                remaining = remaining[m.end() :]
-            else:
-                matched = next(
-                    (
-                        (key, m)
-                        for key, pat in ALLERGEN_ALIASES.items()
-                        if (m := re.match(r"(?:" + pat + r")\b", remaining))
-                    ),
-                    None,
-                )
-                if matched:
-                    key, m = matched
-                    excluded.append(key)
-                    remaining = remaining[m.end() :]
-                elif u := re.match(
-                    r"(" + "|".join(sorted(UNSUPPORTED_ALLERGENS, key=len, reverse=True)) + r")\b",
-                    remaining,
-                ):
-                    unsupported.append(u[1])
-                    remaining = remaining[u.end() :]
-                else:
-                    break
-            sep = re.match(
-                r"\s*(?:,\s*(?:and\s+|or\s+)?|and\s+|or\s+|&\s*)", remaining
-            )
-            if not sep:
-                break
-            remaining = remaining[sep.end() :]
+    for clause in _DECL_PREFIX_RE.finditer(cleaned):
+        prefix = cleaned[clause.start() : clause.start(1)].lower()
+        is_explicit_allergy = bool(re.search(r"allerg|intoleran", prefix))
+        ex, un, _ = _consume_allergen_list(clause[1], allow_unknown=is_explicit_allergy)
+        excluded.extend(ex)
+        unsupported.extend(un)
 
     for key, pat in ALLERGEN_ALIASES.items():
-        if re.search(r"\b(?:" + pat + r")[ -]free\b", t) or re.search(
-            r"\b(?:" + pat + r")\s+allerg(?:y|ic)\b", t
+        if re.search(r"\b(?:" + pat + r")[ -]free\b", cleaned) or re.search(
+            r"\b(?:" + pat + r")\s+(?:allerg(?:y|ies|ic)|intoleran(?:ce|t))\b", cleaned
         ):
             excluded.append(key)
-    for term in UNSUPPORTED_ALLERGENS:
-        if re.search(r"\b" + re.escape(term) + r"(?:[ -]free|\s+allerg(?:y|ic))\b", t):
+    for term in _UNSUP_SORTED:
+        if re.search(
+            r"\b" + re.escape(term) + r"(?:[ -]free|\s+(?:allerg(?:y|ies|ic)|intoleran(?:ce|t)))\b",
+            cleaned,
+        ):
             unsupported.append(term)
+    # Catch "I have a <unknown> allergy" / "<unknown> allergy" declarations cleanly.
+    if m_unk := re.finditer(
+        r"\b(?:i have\s+(?:a\s+|an\s+|severe\s+|mild\s+)?|have\s+(?:a\s+|an\s+)?|my\s+)([a-z][a-z-]{2,20})\s+allerg(?:y|ies)\b",
+        cleaned,
+    ):
+        for m in m_unk:
+            cand = m[1]
+            if cand in _RESTRICTION_ITEM_STOP:
+                continue
+            if not any(pat.match(cand) for _, pat in _ALLERGEN_PAT_ITEMS):
+                unsupported.append(cand)
 
     return list(dict.fromkeys(excluded)), list(dict.fromkeys(unsupported))
+
+
+def _is_pure_restriction_statement(t: str, excluded: list[Allergen], unsupported: list[str]) -> bool:
+    """True when the turn declares dietary/allergy restrictions without ordering or editing."""
+    if not (excluded or unsupported):
+        return False
+    norm = _normalize_hinglish(t.lower()).strip(" ,.;:!?")
+    if _NEGATED_ALLERGY_RE.search(norm):
+        return False
+    # If the message names any catalogue cuisine or dish, treat it as a request with restrictions.
+    if any(k in norm for k in cuisines) or any(
+        re.search(r"\b" + re.escape(n) + r"\b", norm) for n in names
+    ):
+        return False
+    # If the user also issued an ordering/search/edit/consent command, do not swallow it.
+    if re.search(
+        r"\b(?:order|get me|give me|bring me|send me|show|suggest|recommend|find|menu|"
+        r"want|need|craving|food|meal|dish|swap|replace|change|switch|make it|make that|"
+        r"cheaper|spicy|spicier|milder|mild|under|below|within|budget|mins?|minutes?|"
+        r"rating|rated|from|track|cancel|preview|yes|haan|approve|confirm|usual|repeat|"
+        r"dinner|lunch|breakfast|snack|veg|vegetarian|jain)\b",
+        norm,
+    ):
+        return False
+    return bool(
+        re.search(
+            r"\b(?:allergic|allergy|allergies|intolerant|intolerance|cannot eat|can't eat|"
+            r"cant eat|don't eat|dont eat|do not eat|must not eat|should not eat|"
+            r"won't eat|wont eat|avoid|exclude|without|no|free of)\b",
+            norm,
+        )
+        or re.search(r"[ -]free\b", norm)
+    )
+
+
+def _detect_restriction_reset(t: str) -> tuple[bool, list[str]]:
+    """Detect explicit temporary conversational restriction resets (never alters saved profile)."""
+    norm = t.strip().lower().strip("!.?")
+    if re.fullmatch(
+        r"(?:clear|reset|remove)\s+(?:all\s+)?(?:temporary\s+|chat\s+|unsupported\s+)?(?:allerg(?:y|ies)|restrictions?)",
+        norm,
+    ):
+        return True, []
+    if m := re.fullmatch(
+        r"(?:forget|clear|remove)\s+(?:the\s+|my\s+)?([a-z][a-z _-]{2,24}?)(?:\s+(?:allerg(?:y|y restriction)|restriction))?",
+        norm,
+    ):
+        target = m[1].strip()
+        if re.search(r"\b(?:forget|restriction)\b", norm) and target not in _RESTRICTION_ITEM_STOP:
+            # Never allow removing a dish/cart via this path; only allergen names/keys.
+            ex, un, _ = _consume_allergen_list(target, allow_unknown=True)
+            terms = list(dict.fromkeys(list(ex) + list(un)))
+            if terms:
+                return True, terms
+    return False, []
 
 
 def extract_venue(t: str) -> tuple[str, str]:
@@ -403,10 +544,11 @@ def _pick_conflicts(pick: dict, constraints: dict) -> bool:
     return bool(_cart_conflicts([best], constraints))
 
 
-def _merge_constraints(base: dict, new_plan: Search) -> dict:
+def _merge_constraints(base: dict, new_plan: Search, unsupported=()) -> dict:
     """Copy-first merge of mandatory session restrictions with newly parsed filters."""
     merged = {
         "exclude": list(dict.fromkeys(list(base.get("exclude", ())) + list(new_plan.exclude))),
+        "unsupported": list(dict.fromkeys(list(base.get("unsupported", ())) + list(unsupported))),
         "veg": bool(base.get("veg") or new_plan.veg),
         "jain": bool(base.get("jain") or new_plan.jain),
         "max_price": new_plan.max_price if new_plan.max_price is not None else base.get("max_price"),
@@ -414,6 +556,43 @@ def _merge_constraints(base: dict, new_plan: Search) -> dict:
         "min_rating": max(float(base.get("min_rating", 0)), float(new_plan.min_rating)),
     }
     return merged
+
+
+def _load_durable_constraints(user: int, state: dict) -> dict:
+    """Union durable SQLite chat_restrictions with in-memory constraints (fail-closed across restarts)."""
+    with transaction() as db:
+        durable = load_chat_restrictions(db, user)
+    cur = state.setdefault(
+        "constraints", {"exclude": [], "unsupported": [], "veg": False, "jain": False}
+    )
+    merged = {
+        "exclude": list(dict.fromkeys(list(durable["exclude"]) + list(cur.get("exclude", ())))),
+        "unsupported": list(dict.fromkeys(list(durable["unsupported"]) + list(cur.get("unsupported", ())))),
+        "veg": bool(durable["veg"] or cur.get("veg", False)),
+        "jain": bool(durable["jain"] or cur.get("jain", False)),
+        "max_price": cur.get("max_price"),
+        "max_eta": cur.get("max_eta"),
+        "min_rating": float(cur.get("min_rating", 0)),
+    }
+    state["constraints"] = merged
+    return merged
+
+
+def _persist_constraints(user: int, constraints: dict) -> None:
+    with transaction() as db:
+        save_chat_restrictions(db, user, constraints)
+
+
+def _format_unsupported_block(terms: list[str]) -> str:
+    return (
+        "The catalogue only tracks peanut, tree_nut, egg, dairy, soy, shellfish, and gluten tags. "
+        "I cannot verify "
+        + ", ".join(terms)
+        + " safely, so I did not add or approve any dish and checkout is blocked until you address it "
+        "(say ‘forget "
+        + terms[0]
+        + "’ or ‘clear restrictions’ to remove only this temporary chat restriction)."
+    )
 
 
 def _apply_constraints(s: Search, constraints: dict) -> Search:
@@ -548,6 +727,7 @@ def _classify_edit(t: str) -> dict:
     less_spicy = bool(re.search(r"\b(?:less spicy|milder|mild|light)\b", masked))
     more_spicy = bool(re.search(r"\b(?:more spicy|spicier|extra spicy|spicy)\b", masked)) and not less_spicy
     cheaper = bool(re.search(r"\b(?:cheaper|lower price|less expensive|affordable)\b", masked))
+    safe_swap = bool(re.search(r"\b(?:safe|something safe|safe option|safe alternative)\b", masked))
     jain = bool(re.search(r"\bjain\b", masked))
     veg = bool(re.search(r"\bveg(?:etarian)?\b", masked) and "non" not in masked)
     is_qty_cmd = bool(
@@ -566,7 +746,7 @@ def _classify_edit(t: str) -> dict:
     )
     # Extract explicit replacement dish only when it isn't a generic phrase or pure number.
     target_dish = ""
-    if is_swap_verb and not (less_spicy or more_spicy or cheaper or excluded or max_price is not None or max_eta is not None):
+    if is_swap_verb and not (less_spicy or more_spicy or cheaper or safe_swap or excluded or max_price is not None or max_eta is not None):
         part = re.split(r"\b(?:for|with|to)\b", masked)[-1].strip()
         if part and part != masked:
             cand = _normalize_dish_phrase(part)
@@ -587,6 +767,7 @@ def _classify_edit(t: str) -> dict:
         "less_spicy": less_spicy,
         "more_spicy": more_spicy,
         "cheaper": cheaper,
+        "safe_swap": safe_swap,
         "max_price": max_price,
         "max_eta": max_eta,
         "min_rating": min_rating,
@@ -627,9 +808,8 @@ async def reply(user, url, token, text, profile, emit, meta):
             async def run(t=t):
                 cart = await call("view_cart")
                 items = cart["items"]
-                constraints = state.setdefault(
-                    "constraints", {"exclude": [], "veg": False, "jain": False}
-                )
+                constraints = _load_durable_constraints(user, state)
+                profile_allergens = set(profile.allergens)
 
                 def answer(msg, **kw):
                     return dict(message=msg, cart=cart, **kw)
@@ -642,7 +822,13 @@ async def reply(user, url, token, text, profile, emit, meta):
 
                 async def preview():
                     nonlocal cart
-                    conflicts = _cart_conflicts(items, constraints)
+                    if constraints.get("unsupported"):
+                        await invalidate_preview()
+                        return answer(
+                            _format_unsupported_block(constraints["unsupported"]),
+                            unavailable=True,
+                        )
+                    conflicts = _cart_conflicts(cart["items"], constraints)
                     if conflicts:
                         await invalidate_preview()
                         return answer(
@@ -671,9 +857,133 @@ async def reply(user, url, token, text, profile, emit, meta):
                         action="approve budget" if q["exceeds_budget"] else "yes",
                     )
 
+                # 0. Explicit reset of temporary conversational restrictions ONLY (never modifies saved profile).
+                is_reset_r, reset_terms = _detect_restriction_reset(t)
+                if is_reset_r:
+                    protected = [x for x in reset_terms if x in profile_allergens]
+                    if reset_terms:
+                        constraints["exclude"] = [
+                            x for x in constraints["exclude"] if x not in reset_terms
+                        ]
+                        constraints["unsupported"] = [
+                            x for x in constraints["unsupported"] if x not in reset_terms
+                        ]
+                    else:
+                        constraints["exclude"] = []
+                        constraints["unsupported"] = []
+                        constraints["veg"] = False
+                        constraints["jain"] = False
+                    _persist_constraints(user, constraints)
+                    state["constraints"] = constraints
+                    await invalidate_preview()
+                    if protected:
+                        return answer(
+                            "Saved profile restrictions ("
+                            + ", ".join(protected)
+                            + ") cannot be removed in chat. Temporary chat restrictions have been updated; update your Profile settings to change saved allergies.",
+                            clarify=True,
+                        )
+                    return answer(
+                        "Temporary chat restrictions updated. Saved profile allergies remain active. Type preview to review your cart or search for something new."
+                    )
+
+                # 0b. Centralized pre-dispatch restriction extraction (runs before every intent branch).
+                norm_turn = _normalize_hinglish(t)
+                is_nc, nc_rest = _is_non_consent_modifier(t)
+                scan_text = nc_rest if is_nc and nc_rest else t
+                # Only guard against "ignore my <profile allergen> allergy" overriding profile.
+                turn_excl, turn_unsup = extract_allergens(scan_text)
+                if turn_excl or turn_unsup:
+                    prev_excl = set(constraints["exclude"])
+                    prev_unsup = set(constraints["unsupported"])
+                    constraints["exclude"] = list(
+                        dict.fromkeys(constraints["exclude"] + turn_excl)
+                    )
+                    constraints["unsupported"] = list(
+                        dict.fromkeys(constraints["unsupported"] + turn_unsup)
+                    )
+                    _persist_constraints(user, constraints)
+                    state["constraints"] = constraints
+                    newly_added_excl = [x for x in turn_excl if x not in prev_excl]
+                    newly_added_unsup = [x for x in turn_unsup if x not in prev_unsup]
+                    if turn_unsup:
+                        await invalidate_preview()
+                        state.pop("suggestions", None)
+                        return answer(
+                            _format_unsupported_block(constraints["unsupported"]),
+                            unavailable=True,
+                        )
+                    # If the user just sent a pure restriction statement (e.g. "I am allergic to peanuts",
+                    # "I cannot eat peanuts", "Mujhe moongfali se allergy hai"), handle immediately!
+                    if _is_pure_restriction_statement(scan_text, turn_excl, turn_unsup):
+                        if is_nc:
+                            await invalidate_preview()
+                        conflicts = _cart_conflicts(items, constraints)
+                        if items and conflicts:
+                            await invalidate_preview()
+                            state.pop("suggestions", None)
+                            return answer(
+                                "Preview cancelled because your cart conflicts with your restriction ("
+                                + "; ".join(conflicts)
+                                + "). Say ‘swap for something safe’ or ‘clear cart’.",
+                                clarify=True,
+                            )
+                        suggestions = state.get("suggestions")
+                        if suggestions:
+                            plan, picks = suggestions
+                            safe_picks = [
+                                p for p in picks if not _pick_conflicts(p, constraints)
+                            ]
+                            if not safe_picks:
+                                state.pop("suggestions", None)
+                                return answer(
+                                    "None of those previous suggestions fit your new restriction ("
+                                    + ", ".join(constraints["exclude"])
+                                    + "). Please search again.",
+                                    clarify=True,
+                                )
+                            state["suggestions"] = (plan, safe_picks)
+                            lines = [
+                                f"{i}. {h['best']['name']} at {h['name']} · ₹{h['best']['price'] * plan.quantity} · {h['best']['eta']} min"
+                                for i, h in enumerate(safe_picks, 1)
+                            ]
+                            return answer(
+                                "Updated suggestions without "
+                                + ", ".join(constraints["exclude"])
+                                + ":\n"
+                                + "\n".join(lines)
+                                + "\nWhich option would you like?",
+                                choices=len(safe_picks),
+                                clarify=True,
+                            )
+                        if newly_added_excl or newly_added_unsup or items:
+                            if items:
+                                await invalidate_preview()
+                                return answer(
+                                    "Noted — I’ll avoid "
+                                    + ", ".join(constraints["exclude"])
+                                    + ". Your current cart has no conflicts. Type preview to review it before ordering."
+                                )
+                            return answer(
+                                "Noted — I’ll avoid "
+                                + ", ".join(constraints["exclude"])
+                                + " for this chat. What would you like to order?"
+                            )
+                    # Non-pure restriction containing a conflict on an existing cart when not an edit/swap:
+                    # invalidate stale preview immediately so subsequent "yes" cannot bypass it.
+                    elif items and _cart_conflicts(items, constraints):
+                        await invalidate_preview()
+                        state.pop("suggestions", None)
+
                 # 1. Exact checkout consent (only exact affirmative strings may place an order).
                 if t in ("yes", "haan", "approve budget", "confirm again"):
-                    conflicts = _cart_conflicts(items, constraints)
+                    if constraints.get("unsupported"):
+                        await invalidate_preview()
+                        return answer(
+                            _format_unsupported_block(constraints["unsupported"]),
+                            unavailable=True,
+                        )
+                    conflicts = _cart_conflicts(cart["items"], constraints)
                     if conflicts:
                         await invalidate_preview()
                         return answer(
@@ -713,13 +1023,14 @@ async def reply(user, url, token, text, profile, emit, meta):
                             f"₹{cart['total']} exceeds ₹2,000. Confirm again to place this order.",
                             action="confirm again",
                         )
+                    saved_constraints = constraints
                     state.clear()
                     state["order"] = o["order_id"]
+                    state["constraints"] = saved_constraints
                     cart = await call("view_cart")
                     return answer("Order placed. Track its progress below.", order=o)
 
                 # 2. Non-consent modifiers ("yes, but without peanuts", "not yet", "don't order").
-                is_nc, nc_rest = _is_non_consent_modifier(t)
                 if is_nc:
                     await invalidate_preview()
                     if not nc_rest or nc_rest in ("change it", "wait"):
@@ -750,7 +1061,14 @@ async def reply(user, url, token, text, profile, emit, meta):
                     cart = await call("clear_cart")
                     state.pop("filters", None)
                     state.pop("suggestions", None)
-                    state["constraints"] = {"exclude": [], "veg": False, "jain": False}
+                    # Preserve active allergy/dietary restrictions across cart clears!
+                    if constraints["exclude"] or constraints["unsupported"]:
+                        msg = (
+                            "Cart cleared. Your active restrictions ("
+                            + ", ".join(constraints["exclude"] + constraints["unsupported"])
+                            + ") remain in effect. What would you like instead?"
+                        )
+                        return answer(msg)
                     return answer("Cart cleared. What would you like instead?")
                 if t in ("track", "cancel order"):
                     if "order" not in state:
@@ -772,6 +1090,13 @@ async def reply(user, url, token, text, profile, emit, meta):
                     and not items
                     and (selected := re.fullmatch(r"(?:option |number )?([1-9])", t))
                 ):
+                    if constraints.get("unsupported"):
+                        state.pop("suggestions", None)
+                        await invalidate_preview()
+                        return answer(
+                            _format_unsupported_block(constraints["unsupported"]),
+                            unavailable=True,
+                        )
                     plan, picks = suggestions
                     n = int(selected[1])
                     if n > len(picks):
@@ -795,64 +1120,7 @@ async def reply(user, url, token, text, profile, emit, meta):
                     q = await preview()
                     q["message"] = hit["name"] + " · " + q["message"]
                     return q
-                # Drop stale suggestions if user moves on to another action (except pure restriction update).
-                turn_excl, turn_unsup = extract_allergens(_normalize_hinglish(t))
-                if turn_unsup:
-                    await invalidate_preview()
-                    state.pop("suggestions", None)
-                    return answer(
-                        "The catalogue only tracks peanut, tree_nut, egg, dairy, soy, shellfish, and gluten tags. I cannot verify "
-                        + ", ".join(turn_unsup)
-                        + " safely, so I did not add or approve any dish.",
-                        unavailable=True,
-                    )
-
-                # Pure restriction update mid-conversation (e.g. "without peanuts" / "no dairy").
-                pure_restriction = bool(
-                    turn_excl
-                    and re.fullmatch(
-                        r"(?:no|without|avoid|allergic to|free of|exclude)\s+[^.!?;]+",
-                        _normalize_hinglish(t),
-                    )
-                )
-                if pure_restriction:
-                    constraints["exclude"] = list(
-                        dict.fromkeys(constraints["exclude"] + turn_excl)
-                    )
-                    if items:
-                        conflicts = _cart_conflicts(items, constraints)
-                        if conflicts:
-                            await invalidate_preview()
-                            return answer(
-                                "Preview cancelled because your cart conflicts with your restriction ("
-                                + "; ".join(conflicts)
-                                + "). Say ‘swap for something safe’ or ‘clear cart’.",
-                                clarify=True,
-                            )
-                    if suggestions:
-                        plan, picks = suggestions
-                        safe_picks = [p for p in picks if not _pick_conflicts(p, constraints)]
-                        if not safe_picks:
-                            state.pop("suggestions", None)
-                            return answer(
-                                "None of those previous suggestions fit your new restriction. Please search again.",
-                                clarify=True,
-                            )
-                        state["suggestions"] = (plan, safe_picks)
-                        lines = [
-                            f"{i}. {h['best']['name']} at {h['name']} · ₹{h['best']['price'] * plan.quantity} · {h['best']['eta']} min"
-                            for i, h in enumerate(safe_picks, 1)
-                        ]
-                        return answer(
-                            "Updated suggestions without "
-                            + ", ".join(constraints["exclude"])
-                            + ":\n"
-                            + "\n".join(lines)
-                            + "\nWhich option would you like?",
-                            choices=len(safe_picks),
-                            clarify=True,
-                        )
-
+                # Drop stale suggestions if user moves on to another action.
                 state.pop("suggestions", None)
 
                 # 5. Time-of-day recommendations.
@@ -862,6 +1130,12 @@ async def reply(user, url, token, text, profile, emit, meta):
                     "what should i eat now",
                     "abhi kya khaun",
                 ):
+                    if constraints.get("unsupported"):
+                        await invalidate_preview()
+                        return answer(
+                            _format_unsupported_block(constraints["unsupported"]),
+                            unavailable=True,
+                        )
                     if items:
                         return answer(
                             "Clear your current cart before choosing a new meal."
@@ -898,6 +1172,12 @@ async def reply(user, url, token, text, profile, emit, meta):
                     r"(?:(?:order|get me) )?(?:my usual|the usual|usual|repeat last order|wahi phir se)(?: from (.+))?",
                     t,
                 ):
+                    if constraints.get("unsupported"):
+                        await invalidate_preview()
+                        return answer(
+                            _format_unsupported_block(constraints["unsupported"]),
+                            unavailable=True,
+                        )
                     if items:
                         return answer(
                             "Your cart already has food. Clear it before requesting your usual."
@@ -971,6 +1251,12 @@ async def reply(user, url, token, text, profile, emit, meta):
                 if edit and len(items) != 1:
                     return answer("Which dish should I change?", clarify=True)
                 if edit:
+                    if constraints.get("unsupported"):
+                        await invalidate_preview()
+                        return answer(
+                            _format_unsupported_block(constraints["unsupported"]),
+                            unavailable=True,
+                        )
                     x = items[0]
                     if edit_info["invalid_qty"]:
                         return answer(
@@ -999,6 +1285,7 @@ async def reply(user, url, token, text, profile, emit, meta):
 
                     # Commit newly declared session restrictions immediately so preview/yes cannot bypass them.
                     new_constraints = _merge_constraints(constraints, s)
+                    _persist_constraints(user, new_constraints)
                     pure_qty_edit = (
                         edit_info["quantity"] is not None
                         and not (
@@ -1084,6 +1371,7 @@ async def reply(user, url, token, text, profile, emit, meta):
                         s.query = edit_info["target_dish"]
                     elif not (
                         edit_info["cheaper"]
+                        or edit_info["safe_swap"]
                         or edit_info["less_spicy"]
                         or edit_info["more_spicy"]
                         or edit_info["excluded"]
@@ -1111,11 +1399,15 @@ async def reply(user, url, token, text, profile, emit, meta):
                             clarify=True,
                         )
                     if meta.get("unsupported_allergens"):
+                        constraints["unsupported"] = list(
+                            dict.fromkeys(
+                                constraints["unsupported"] + meta["unsupported_allergens"]
+                            )
+                        )
+                        _persist_constraints(user, constraints)
                         await invalidate_preview()
                         return answer(
-                            "The catalogue only tracks peanut, tree_nut, egg, dairy, soy, shellfish, and gluten tags. I cannot verify "
-                            + ", ".join(meta["unsupported_allergens"])
-                            + " safely, so I did not add any dish.",
+                            _format_unsupported_block(constraints["unsupported"]),
                             unavailable=True,
                         )
                     if not any(
@@ -1139,7 +1431,15 @@ async def reply(user, url, token, text, profile, emit, meta):
                     # Carry forward active session restrictions (never silently weaken them).
                     _apply_constraints(s, constraints)
                     new_constraints = _merge_constraints(constraints, s)
+                    _persist_constraints(user, new_constraints)
 
+                # Block checkout/search mutations if unsupported allergen remains unresolved.
+                if constraints.get("unsupported"):
+                    await invalidate_preview()
+                    return answer(
+                        _format_unsupported_block(constraints["unsupported"]),
+                        unavailable=True,
+                    )
                 # 10. Search eligible dishes via MCP.
                 args = s.model_dump(exclude={"quantity"})
                 args["dish_only"] = True
@@ -1202,6 +1502,7 @@ async def reply(user, url, token, text, profile, emit, meta):
                     )
                 state["filters"] = s
                 state["constraints"] = new_constraints
+                _persist_constraints(user, new_constraints)
                 result = await preview()
                 result["message"] = hit["name"] + " · " + result["message"]
                 return result

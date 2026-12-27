@@ -25,6 +25,7 @@ from commerce import (
     Profile,
     Results,
     Store,
+    clear_chat_restrictions,
     conflict,
     contextmanager,
     dishes,
@@ -173,6 +174,7 @@ def change(profile: Profile):
             "UPDATE users SET profile=?,cart='{}',preview=NULL WHERE id=?",
             (profile.model_dump_json(), uid.get()),
         )
+        clear_chat_restrictions(db, uid.get())
     reset_state(uid.get())
     return profile
 

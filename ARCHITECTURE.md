@@ -109,6 +109,7 @@ erDiagram
     USERS ||--o{ GROUP_ITEMS : "contributes"
     GROUPS ||--o| GROUP_IMPORTS : "locks into host cart"
     USERS ||--o| GROUP_IMPORTS : "imports"
+    USERS ||--o| CHAT_RESTRICTIONS : "stores session allergies"
 
     USERS {
         int id PK
@@ -152,6 +153,10 @@ erDiagram
         int host PK
         text gid UK
         text snapshot "JSON expected cart"
+    }
+    CHAT_RESTRICTIONS {
+        int uid PK
+        text data "JSON exclude/unsupported/veg/jain"
     }
 ```
 
@@ -251,5 +256,10 @@ flowchart TD
   6. *Quantity Command Matched as Swap (`G10`):* Caught by `test_generalization.py` — `"Change the quantity to 2"` previously matched `change` as a swap verb and treated `"2"` as a dish name. Fixed by checking `is_qty_cmd` first and excluding it from `is_swap_verb`.
   7. *Non-Consent Guards & State Hygiene:* `_is_non_consent_modifier()` blocks `"yes but ..."`, `"not yet"`, `"don't order"`, and `"actually ..."` while calling `discard_preview()`. `PUT /api/profile` calls `reset_state()`, and `_prune_states()` bounds in-memory state (`STATE_TTL = 7200`, `MAX_STATES = 2000`).
   8. *Container & Evaluator Tightening:* `entrypoint.py` narrows `chown` to the configured DB directory and DB/`DB-*` sidecar files only (skipping symlinks and unrelated files). `index.html` posts deduplicated `Order update:` SSE messages inside `#chat` guarded by `lastAnnouncedOrder`/`lastAnnouncedStatus`/abort signal/current order ID. `eval_support.py` checks raw dataset records via `_independent_conflict()` instead of reusing `commerce.conflict()`.
-- **Constraint Precedence:** Mandatory profile restrictions (enforced inside `commerce.py` and `/mcp`) always override conversational requests and LLM proposals. Explicit conversational restrictions are merged monotonically into `state["constraints"]` during edits, swaps, suggestions, and `my usual`. Deterministic local rules take precedence over optional `planner.py` (`plan_search`) proposals so model errors cannot drop allergens, price caps, ETAs, word quantities, or venue names. When an external LLM fails or hits HTTP 429, `planner.py` falls back cleanly to deterministic local parsing.
-- **Remaining Tradeoffs:** Dialogue state (`states`, `locks`) and rate-limit buckets are stored in memory (TTL/cap bounded, requiring a single Uvicorn worker). For multi-worker horizontal scaling, move session locks, pending suggestion state, and rate-limit counters to Redis or a shared database.
+- **Constraint Precedence:** Mandatory profile restrictions (enforced inside `commerce.py` and `/mcp`) always override conversational requests and LLM proposals. Temporary conversational restrictions (supported allergens, unsupported allergens, narrower diets) are extracted centrally before intent dispatch, persisted durably in SQLite `chat_restrictions` (never mutating `users.profile`), preserved across `clear cart` and server restarts, and enforced fail-closed in `Store.quote()` and `Store.place()` while still allowing `view_cart`, safe swaps, and `clear_cart`. Explicit resets (`forget <term>`, `clear restrictions`) clear only temporary conversational restrictions. Deterministic local rules take precedence over optional `planner.py` (`plan_search`) proposals so model errors cannot drop allergens, price caps, ETAs, word quantities, or venue names. When an external LLM fails or hits HTTP 429, `planner.py` falls back cleanly to deterministic local parsing.
+- **Phase 7F Conversational Allergy Fixes:**
+  1. *Natural EN/Hinglish Declarations:* `"I am allergic to peanuts"`, `"I have a peanut allergy"`, `"I cannot eat peanuts"`, `"Remember, I am allergic to dairy"`, `"Actually, I have a gluten allergy"`, `"I have allergies to milk and tree nuts"`, `"Mujhe moongfali se allergy hai"`, and `"Mere ko dairy se allergy hai"` previously bypassed the narrow regex and allowed peanut-containing `Dabeli (Large)` to be previewed and ordered. Fixed via centralized pre-dispatch extraction with negation guards (`"I am not allergic to peanuts"`) and catalogue-aware `_is_pure_restriction_statement()` (so `"chinese food, I am allergic to soy"` merges `soy` and still routes to search/refusal).
+  2. *Unsupported Allergen Persistence:* `"Without sesame"` previously refused the turn without persisting `sesame` as a blocker, allowing subsequent `preview` and `yes` to order. Unsupported terms are now stored in `chat_restrictions` and block `preview`, `yes`/`haan`/`approve budget`/`confirm again`, suggestions, `my usual`, group checkout, and direct MCP `preview_order`/`place_order` until explicitly addressed.
+  3. *Stale Cart List in `preview()` / `yes` (`CA09`):* After swapping `Dabeli (Large)` for peanut-free `Pani Puri (Regular)`, `preview()` checked the pre-swap local `items` list instead of `cart["items"]`. Fixed to validate against current `cart["items"]`.
+  4. *Safe Swap Phrase:* Added `safe_swap` handling in `_classify_edit()` so `"swap for something safe"` searches eligible dishes respecting active restrictions.
+- **Remaining Tradeoffs:** Dialogue state (`states`, `locks`) and rate-limit buckets are stored in memory (TTL/cap bounded, requiring a single Uvicorn worker); temporary allergy restrictions are persisted durably in SQLite `chat_restrictions`. For multi-worker horizontal scaling, move session locks, pending suggestion state, and rate-limit counters to Redis or a shared database.
