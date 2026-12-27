@@ -277,7 +277,7 @@ Additional architectural tradeoffs and limits:
 - Simulated ETA uses Haversine distance at 25 km/h from city centers when user coordinates are omitted; all payments and delivery progress are simulated.
 - Expired `confirmation_id` rejection is verified locally in `test_adversarial.py` (database timestamps cannot be altered externally on hosted Railway).
 - Physical microphone capture and speaker playback via the Web Speech API require manual browser testing.
-- The live Railway deployment currently runs the prior commit until the hardening branch is reviewed, pushed, and redeployed. Any previously exposed API key should be rotated privately in the provider console and Railway secret settings.
+- The live Railway deployment runs commit `bc88807` (verified remotely across `/healthz`, `/mcp`, MCP Inspector, Phase 7G allergy blocking, live Groq planning, and Playwright UI/group tests). Any previously exposed API key can be rotated privately in the provider console and Railway secret settings.
 
 ---
 
@@ -307,3 +307,84 @@ $env:BASE_URL = "https://twiggy-genie-production-5ec94464.up.railway.app"
 ```
 
 For further system design details and walkthrough Q&A, see [ARCHITECTURE.md](ARCHITECTURE.md).
+
+---
+
+## Judge Test-Account Instructions
+
+Judges can test either with a **fresh synthetic email/password account** (Web UI or API) or with an **isolated bearer token** from `POST /api/eval/token`. Both were verified live against `https://twiggy-genie-production-5ec94464.up.railway.app` (no genuine credentials or API keys are required or included here).
+
+### Option A — Fresh Synthetic Signup & Login (`/api/signup` & `/api/login`)
+
+**curl (bash):**
+```bash
+BASE="https://twiggy-genie-production-5ec94464.up.railway.app"
+EMAIL="judge-$(date +%s)@example.com"
+PASS="JudgePass!2026"
+
+# Create a fresh synthetic account
+curl -s -X POST "$BASE/api/signup" \
+  -H "Content-Type: application/json" \
+  -d "{\"credentials\":{\"email\":\"$EMAIL\",\"password\":\"$PASS\"},\"profile\":{\"diet\":\"veg\",\"city\":\"Bengaluru\",\"allergens\":[\"peanut\"],\"budget\":500}}"
+
+# Log in with the same synthetic account
+curl -s -X POST "$BASE/api/login" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$PASS\"}"
+```
+
+**PowerShell:**
+```powershell
+$BASE = "https://twiggy-genie-production-5ec94464.up.railway.app"
+$tag = [guid]::NewGuid().ToString("N").Substring(0,8)
+$email = "judge-$tag@example.com"
+$pass = "JudgePass!$tag"
+$signup = @{
+  credentials = @{ email = $email; password = $pass }
+  profile     = @{ diet = "veg"; city = "Bengaluru"; allergens = @("peanut"); budget = 500 }
+} | ConvertTo-Json -Depth 4
+Invoke-RestMethod -Method Post -Uri "$BASE/api/signup" -ContentType "application/json" -Body $signup
+Invoke-RestMethod -Method Post -Uri "$BASE/api/login" -ContentType "application/json" -Body (@{ email = $email; password = $pass } | ConvertTo-Json)
+```
+
+You can also create a fresh account directly in the web UI (**Sign up** / **Log in**) in an incognito window.
+
+### Option B — Isolated Evaluation Token (`POST /api/eval/token`)
+
+Creates a fresh isolated user and returns `{"token": "..."}` ready for `/api/chat`, `/api/profile`, `/api/group`, and `/mcp` (`Authorization: Bearer <token>`):
+
+```bash
+curl -s -X POST https://twiggy-genie-production-5ec94464.up.railway.app/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","city":"Bengaluru","allergens":["peanut"],"budget":500}'
+```
+
+---
+
+## AI Usage Log
+
+This project was built with AI-assisted development tools alongside manual review, verification, and deployment oversight:
+
+| Tool | How It Was Used |
+|---|---|
+| **ChatGPT** | Problem-statement analysis, dataset trap discovery, architecture planning, phased implementation drafts, independent code/safety review of zipped snapshots, and identification of edge-case failures (natural-language allergy declarations, direct MCP `add_to_cart` gaps, unsupported allergen persistence). |
+| **Antigravity (AI Coding Agent)** | Local code inspection and editing, debugging, multi-turn guardrail refactoring, regression and generalization test authoring (`test_generalization.py`, `test_conversational_allergies.py`), Playwright UI/SSE verification, MCP Inspector interoperability testing, documentation updates (`README.md`, `ARCHITECTURE.md`), Git hygiene, and Railway deployment verification. |
+
+All safety guardrails, confirmation IDs, allergen/dietary enforcement, budget checks, and evaluation assertions are implemented deterministically in application code and verified by reproducible automated tests (`verify_all.py --browser`) rather than relying solely on AI prompts or unverified claims.
+
+---
+
+## Submission Checklist
+
+| Item | Status | Evidence |
+|---|---|---|
+| Public GitHub repository created after Dec 21, 12:00 AM IST | **Verified** | https://github.com/InxAyush/Twiggy-Genie (public, created `2026-12-27T00:27:43+05:30` IST; mirror `AyushInx/twiggy-genie` created `2026-12-26T23:47:08+05:30` IST) |
+| Live public deployment (HTTPS, incognito checked) | **Verified** | https://twiggy-genie-production-5ec94464.up.railway.app (`200 OK`, `0` console/page errors, `0` horizontal overflow in fresh incognito Playwright context) |
+| Authenticated remote Streamable HTTP `/mcp` | **Verified** | `https://twiggy-genie-production-5ec94464.up.railway.app/mcp` (`401` unauthenticated, `19/19` typed tools via MCP Inspector CLI `2.21.0`) |
+| `POST /api/eval/token` & judge signup/login instructions | **Verified** | Documented above and verified live (`200 OK` on `/api/signup`, `/api/login`, `/api/profile`, `/api/eval/token`) |
+| `README.md` & `ARCHITECTURE.md` (with Mermaid diagrams) | **Verified** | Complete, repository-relative links, `7` Mermaid diagrams, honest AI Usage Log |
+| Reproducible tests & evaluation results (≥25 intents) | **Verified** | `verify_all.py --browser` (11 suites incl. `34/34` generalization + `29/29` allergy checks) & 40-intent reports (`34/40`, `6` catalogue `NO_MATCH`, `0` violations, `17/17` checkouts) |
+| GitHub Actions CI passing | **Verified** | Both canonical and mirror repos green on `bc88807` (re-confirmed after this docs-only push) |
+| Original dataset & historical reports preserved | **Verified** | SHA-256 hashes unchanged; historical `results*.json` untouched |
+| No secrets committed in repository | **Verified** | Secret scan returned `0` hits; `.env`, `.db`, `.venv`, and `.zip` gitignored |
+| Physical microphone/speaker voice check | **Pending manual** | Web Speech API implemented; requires user hardware browser test |
