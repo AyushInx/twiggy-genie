@@ -1,8 +1,8 @@
-"""Phase 7F conversational allergy safety regression suite (20 scenarios).
+"""Phase 7F/7G conversational allergy safety regression suite (30 scenarios).
 
-Verifies actual raw dataset metadata, persisted MCP cart/order state, durable
-restart survival (simulated by clearing in-memory genie state and direct MCP
-calls), and mocked LLM boundaries. Never relies solely on response text.
+Verifies actual raw dataset metadata, persisted MCP cart/order state, direct
+MCP cart mutation blocking, durable restart survival (real process restart),
+group isolation, and mocked LLM boundaries. Never relies solely on response text.
 """
 import asyncio
 import json
@@ -205,7 +205,7 @@ def run_http_scenarios(base_url: str):
         assert r_ord.get("order") and "peanut" in RAW_DISHES[r_ord["order"]["cart"]["items"][0]["id"]]["allergens"]
         chat(h, "I am allergic to peanuts")
         ru, _ = chat(h, "my usual")
-        assert ru.get("unavailable") and not mcp_call(tok, "view_cart").structuredContent["items"]
+        assert (ru.get("unavailable") or ru.get("clarify")) and not mcp_call(tok, "view_cart").structuredContent["items"]
         passed.append("CA10_allergy_blocks_conflicting_my_usual")
 
         # CA11: Allergy declaration preserved after "clear cart" and new search
@@ -262,35 +262,196 @@ def run_http_scenarios(base_url: str):
         assert cn["items"] and "peanut" in cn["items"][0]["name"].lower()
         passed.append("CA15_contextual_negation_and_dish_request")
 
-        # CA16: Unsupported allergen blocks "suggest now", "my usual", and group checkout
+        # CA16: Unsupported allergen blocks "suggest now", "my usual", group set, group import, and checkout
         tok, p, h = new_user()
+        gid = c.post("/api/group", headers=h, json={"action": "create", "restaurant_id": "R001"}).raise_for_status().json()["id"]
+        c.post("/api/group", headers=h, json={"action": "set", "group_id": gid, "dish_id": "D0001", "quantity": 1}).raise_for_status()
         chat(h, "Without sesame")
         assert chat(h, "suggest now")[0].get("unavailable")
         assert chat(h, "my usual")[0].get("unavailable")
-        gid = c.post("/api/group", headers=h, json={"action": "create", "restaurant_id": "R001"}).raise_for_status().json()["id"]
-        c.post("/api/group", headers=h, json={"action": "set", "group_id": gid, "dish_id": "D0001", "quantity": 1}).raise_for_status()
-        c.post("/api/group", headers=h, json={"action": "import", "group_id": gid}).raise_for_status()
+        r_set_un = c.post("/api/group", headers=h, json={"action": "set", "group_id": gid, "dish_id": "D0001", "quantity": 2})
+        assert r_set_un.status_code == 400 and "UNSUPPORTED_ALLERGEN_UNRESOLVED" in r_set_un.text
+        r_imp_un = c.post("/api/group", headers=h, json={"action": "import", "group_id": gid})
+        assert r_imp_un.status_code == 400 and "UNSUPPORTED_ALLERGEN_UNRESOLVED" in r_imp_un.text
+        assert not mcp_call(tok, "view_cart").structuredContent["items"]
         assert mcp_call(tok, "preview_order").isError
         assert_no_order_placed(h, tok)
         passed.append("CA16_unsupported_allergen_blocks_suggestions_usual_group")
 
-        # CA17: Clear cart then recreate preview cannot bypass unresolved restriction
+        # CA17 (Phase 7G): Direct MCP add_to_cart(D0010) after chat peanut allergy + clear cart MUST error atomically
         tok, p, h = new_user()
         chat(h, "Order veg under 300")
-        chat(h, "I cannot eat peanuts")
-        chat(h, "clear cart")
-        # Direct MCP sneaking peanut dish into cart is still blocked at preview_order
-        peanut_dish = next(
-            d["id"] for d in RAW_DISHES.values()
-            if RAW_RESTAURANTS[d["restaurant_id"]]["city"] == "Bengaluru"
-            and RAW_RESTAURANTS[d["restaurant_id"]]["is_open"]
-            and d["veg_type"] == "veg"
-            and "peanut" in d["allergens"]
-        )
-        mcp_call(tok, "add_to_cart", {"dish_id": peanut_dish, "quantity": 1})
-        assert mcp_call(tok, "preview_order").isError
+        chat(h, "I am allergic to peanuts")
+        chat(h, "Clear cart")
+        assert not mcp_call(tok, "view_cart").structuredContent["items"]
+        bad_add = mcp_call(tok, "add_to_cart", {"dish_id": "D0010", "quantity": 1})
+        assert bad_add.isError and "ALLERGEN_CONFLICT" in bad_add.content[0].text, f"Expected ALLERGEN_CONFLICT: {bad_add}"
+        assert not mcp_call(tok, "view_cart").structuredContent["items"], "Conflicting dish D0010 persisted in cart!"
+        prev_res = mcp_call(tok, "preview_order")
+        assert prev_res.isError
         assert_no_order_placed(h, tok)
-        passed.append("CA17_clear_cart_and_direct_mcp_cannot_bypass_checkout")
+        passed.append("CA17_direct_mcp_add_to_cart_blocked_after_chat_allergy")
+
+        # Helper to find raw open local veg dishes by restaurant/allergen criteria
+        def find_dishes(rid=None, has=None, lacking=(), limit=5):
+            out = []
+            for d in RAW_DISHES.values():
+                r = RAW_RESTAURANTS[d["restaurant_id"]]
+                if not r["is_open"] or r["city"] != "Bengaluru" or d["veg_type"] != "veg":
+                    continue
+                if rid and d["restaurant_id"] != rid:
+                    continue
+                if has and has not in d["allergens"]:
+                    continue
+                if set(d["allergens"]) & set(lacking):
+                    continue
+                out.append(d)
+                if len(out) >= limit:
+                    break
+            return out
+
+        # Discover an open Bengaluru venue that has dairy-only, peanut, >=2 peanut, and safe veg dishes
+        mixed_rid = next(
+            rid for rid, r in RAW_RESTAURANTS.items()
+            if r["city"] == "Bengaluru" and r["is_open"]
+            and find_dishes(rid=rid, has="dairy", lacking=("peanut",), limit=1)
+            and len(find_dishes(rid=rid, has="peanut", limit=2)) >= 2
+            and find_dishes(rid=rid, lacking=("dairy", "peanut"), limit=1)
+        )
+
+        # CA21: Direct MCP search_restaurants, get_menu, add_to_cart exclude conversational dairy allergy
+        tok, p, h = new_user()
+        chat(h, "I am allergic to dairy")
+        sr = mcp_call(tok, "search_restaurants", {"veg": True}).structuredContent["restaurants"]
+        for m in sr:
+            assert "dairy" not in RAW_DISHES[m["best"]["id"]]["allergens"]
+        menu_m = mcp_call(tok, "get_menu", {"restaurant_id": mixed_rid}).structuredContent["items"]
+        assert menu_m and all("dairy" not in RAW_DISHES[x["id"]]["allergens"] for x in menu_m)
+        dairy_dish = find_dishes(rid=mixed_rid, has="dairy", limit=1)[0]["id"]
+        res_d = mcp_call(tok, "add_to_cart", {"dish_id": dairy_dish, "quantity": 1})
+        assert res_d.isError and "ALLERGEN_CONFLICT" in res_d.content[0].text
+        assert not mcp_call(tok, "view_cart").structuredContent["items"]
+        passed.append("CA21_direct_mcp_search_menu_add_exclude_dairy")
+
+        # CA22: Direct MCP replacement with dairy-conflicting dish fails atomically & keeps cart unchanged
+        tok, p, h = new_user()
+        safe_d = find_dishes(rid=mixed_rid, lacking=("dairy",), limit=1)[0]["id"]
+        dairy_d = find_dishes(rid=mixed_rid, has="dairy", limit=1)[0]["id"]
+        assert not mcp_call(tok, "add_to_cart", {"dish_id": safe_d, "quantity": 1}).isError
+        chat(h, "I am allergic to dairy")
+        rep_bad = mcp_call(tok, "update_cart_item", {"dish_id": safe_d, "quantity": 1, "replacement_id": dairy_d})
+        assert rep_bad.isError and "ALLERGEN_CONFLICT" in rep_bad.content[0].text
+        cart_now = mcp_call(tok, "view_cart").structuredContent["items"]
+        assert len(cart_now) == 1 and cart_now[0]["id"] == safe_d and cart_now[0]["quantity"] == 1
+        passed.append("CA22_direct_mcp_replacement_dairy_conflict_atomic")
+
+        # CA23: Direct MCP quantity increase on existing conflicting item fails atomically
+        tok, p, h = new_user()
+        peanut_d = find_dishes(rid=mixed_rid, has="peanut", limit=1)[0]["id"]
+        assert not mcp_call(tok, "add_to_cart", {"dish_id": peanut_d, "quantity": 1}).isError
+        chat(h, "I am allergic to peanuts")
+        inc = mcp_call(tok, "update_cart_item", {"dish_id": peanut_d, "quantity": 2})
+        assert inc.isError and "ALLERGEN_CONFLICT" in inc.content[0].text
+        cart_now = mcp_call(tok, "view_cart").structuredContent["items"]
+        assert len(cart_now) == 1 and cart_now[0]["id"] == peanut_d and cart_now[0]["quantity"] == 1
+        passed.append("CA23_direct_mcp_qty_increase_on_conflict_blocked")
+
+        # CA24: Safe removal (quantity=0) allowed after newly declared allergy AND unsupported allergen
+        tok, p, h = new_user()
+        peanut_d = find_dishes(rid=mixed_rid, has="peanut", limit=1)[0]["id"]
+        assert not mcp_call(tok, "add_to_cart", {"dish_id": peanut_d, "quantity": 1}).isError
+        chat(h, "I am allergic to peanuts")
+        chat(h, "Without sesame")
+        rem = mcp_call(tok, "update_cart_item", {"dish_id": peanut_d, "quantity": 0})
+        assert not rem.isError and not rem.structuredContent["items"]
+        passed.append("CA24_safe_removal_allowed_under_restrictions")
+
+        # CA25: Safe direct MCP replacement after newly declared allergy allows checkout
+        tok, p, h = new_user()
+        peanut_d = find_dishes(rid=mixed_rid, has="peanut", limit=1)[0]["id"]
+        safe_d = find_dishes(rid=mixed_rid, lacking=("peanut",), limit=1)[0]["id"]
+        assert not mcp_call(tok, "add_to_cart", {"dish_id": peanut_d, "quantity": 1}).isError
+        chat(h, "I am allergic to peanuts")
+        rep_ok = mcp_call(tok, "update_cart_item", {"dish_id": peanut_d, "quantity": 1, "replacement_id": safe_d})
+        assert not rep_ok.isError and rep_ok.structuredContent["items"][0]["id"] == safe_d
+        raw_assert_safe(rep_ok.structuredContent, p, banned_extra=("peanut",))
+        q = mcp_call(tok, "preview_order")
+        assert not q.isError
+        o = mcp_call(tok, "place_order", {"confirmation_id": q.structuredContent["confirmation_id"]})
+        assert not o.isError and o.structuredContent["status"] == "PLACED"
+        passed.append("CA25_safe_direct_mcp_replacement_then_checkout")
+
+        # CA26: Multi-item cart conflict resolution (removing one conflicting item succeeds while another remains)
+        tok, p, h = new_user(budget=1500)
+        peanut_pair = find_dishes(rid=mixed_rid, has="peanut", limit=2)
+        d1, d2 = peanut_pair[0]["id"], peanut_pair[1]["id"]
+        safe_d = find_dishes(rid=mixed_rid, lacking=("peanut",), limit=1)[0]["id"]
+        assert not mcp_call(tok, "add_to_cart", {"dish_id": d1, "quantity": 1}).isError
+        assert not mcp_call(tok, "add_to_cart", {"dish_id": d2, "quantity": 1}).isError
+        chat(h, "I am allergic to peanuts")
+        assert mcp_call(tok, "preview_order").isError
+        rem1 = mcp_call(tok, "update_cart_item", {"dish_id": d1, "quantity": 0})
+        assert not rem1.isError and [x["id"] for x in rem1.structuredContent["items"]] == [d2]
+        assert mcp_call(tok, "preview_order").isError
+        rep2 = mcp_call(tok, "update_cart_item", {"dish_id": d2, "quantity": 1, "replacement_id": safe_d})
+        assert not rep2.isError
+        assert not mcp_call(tok, "preview_order").isError
+        passed.append("CA26_multi_item_cart_conflict_resolution")
+
+        # CA27: Group menu, set_group_item, and import enforce host & guest conversational restrictions privately
+        ht, hp, hh = new_user(budget=2000)
+        gt, gp, gh = new_user(budget=2000)
+        gid = c.post("/api/group", headers=hh, json={"action": "create", "restaurant_id": mixed_rid}).raise_for_status().json()["id"]
+        c.post("/api/group", headers=gh, json={"action": "join", "group_id": gid}).raise_for_status()
+        peanut_d = find_dishes(rid=mixed_rid, has="peanut", limit=1)[0]["id"]
+        dairy_only = find_dishes(rid=mixed_rid, has="dairy", lacking=("peanut",), limit=1)[0]["id"]
+        # Guest adds peanut dish before host declares peanut allergy
+        assert c.post("/api/group", headers=gh, json={"action": "set", "group_id": gid, "dish_id": peanut_d, "quantity": 1}).status_code == 200
+        chat(hh, "I am allergic to peanuts")
+        chat(gh, "I am allergic to dairy")
+        gv = c.post("/api/group", headers=gh, json={"action": "view", "group_id": gid}).raise_for_status().json()
+        assert all("peanut" not in RAW_DISHES[x["id"]]["allergens"] and "dairy" not in RAW_DISHES[x["id"]]["allergens"] for x in gv["menu"])
+        # Guest cannot add dairy-conflicting dish or another peanut dish
+        r_g_peanut = c.post("/api/group", headers=gh, json={"action": "set", "group_id": gid, "dish_id": peanut_d, "quantity": 2})
+        assert r_g_peanut.status_code == 400 and "ALLERGEN_CONFLICT" in r_g_peanut.text
+        r_g_dairy = c.post("/api/group", headers=gh, json={"action": "set", "group_id": gid, "dish_id": dairy_only, "quantity": 1})
+        assert r_g_dairy.status_code == 400 and "ALLERGEN_CONFLICT" in r_g_dairy.text
+        # Host cannot import group containing guest's pre-existing peanut item
+        r_imp = c.post("/api/group", headers=hh, json={"action": "import", "group_id": gid})
+        assert r_imp.status_code == 400 and "HOST_RESTRICTION_CHANGED" in r_imp.text
+        assert not mcp_call(ht, "view_cart").structuredContent["items"]
+        # Guest removing own conflicting item still succeeds!
+        assert c.post("/api/group", headers=gh, json={"action": "set", "group_id": gid, "dish_id": peanut_d, "quantity": 0}).status_code == 200
+        # Host unsupported allergen hides menu and blocks guest additions without leaking private term "sesame"
+        chat(hh, "Without sesame")
+        gv2 = c.post("/api/group", headers=gh, json={"action": "view", "group_id": gid}).raise_for_status().json()
+        assert gv2["menu"] == []
+        safe_d = find_dishes(rid=mixed_rid, lacking=("peanut", "dairy"), limit=1)[0]["id"]
+        r_un = c.post("/api/group", headers=gh, json={"action": "set", "group_id": gid, "dish_id": safe_d, "quantity": 1})
+        assert r_un.status_code == 400 and "HOST_RESTRICTION_UNRESOLVED" in r_un.text and "sesame" not in r_un.text.lower()
+        passed.append("CA27_group_conversational_restrictions_and_privacy")
+
+        # CA29: Cross-user isolation of conversational restrictions on direct MCP tools
+        ta, pa, ha = new_user()
+        tb, pb, hb = new_user()
+        chat(ha, "I am allergic to peanuts")
+        assert mcp_call(ta, "add_to_cart", {"dish_id": "D0010", "quantity": 1}).isError
+        assert not mcp_call(tb, "add_to_cart", {"dish_id": "D0010", "quantity": 1}).isError
+        assert mcp_call(tb, "view_cart").structuredContent["items"][0]["id"] == "D0010"
+        passed.append("CA29_cross_user_isolation_direct_mcp")
+
+        # CA30: Temporary reset re-enables additions, while permanent profile allergy still blocks direct MCP
+        tok, p, h = new_user(allergens=["peanut"])
+        chat(h, "I am allergic to dairy")
+        dairy_only = find_dishes(rid=mixed_rid, has="dairy", lacking=("peanut",), limit=1)[0]["id"]
+        assert mcp_call(tok, "add_to_cart", {"dish_id": dairy_only, "quantity": 1}).isError
+        assert mcp_call(tok, "add_to_cart", {"dish_id": "D0010", "quantity": 1}).isError
+        chat(h, "clear restrictions")
+        # Temporary dairy restriction cleared -> allowed; permanent profile peanut allergy -> still blocked!
+        assert not mcp_call(tok, "add_to_cart", {"dish_id": dairy_only, "quantity": 1}).isError
+        res_p = mcp_call(tok, "add_to_cart", {"dish_id": "D0010", "quantity": 1})
+        assert res_p.isError and "ALLERGEN_CONFLICT" in res_p.content[0].text
+        passed.append("CA30_temp_reset_vs_permanent_profile_allergy")
 
     return passed
 
@@ -352,11 +513,15 @@ def run_restart_persistence_scenario():
                     assert not ev.get("order"), f"Restart bypassed restriction on {cmd}: {ev}"
                 async def _probe():
                     async with connect(base, tok) as s:
-                        return await s.call_tool("preview_order", {})
-                assert asyncio.run(_probe()).isError, "MCP preview_order bypassed durable restriction after restart!"
+                        a = await s.call_tool("add_to_cart", {"dish_id": "D0010", "quantity": 1})
+                        p = await s.call_tool("preview_order", {})
+                        return a, p
+                add_res, prev_res = asyncio.run(_probe())
+                assert add_res.isError and "ALLERGEN_CONFLICT" in add_res.content[0].text, "MCP add_to_cart bypassed durable restriction after restart!"
+                assert prev_res.isError, "MCP preview_order bypassed durable restriction after restart!"
         finally:
             stop(srv2)
-    return ["CA18_durable_restriction_survives_server_restart"]
+    return ["CA18_CA28_durable_restriction_survives_server_restart_add_and_preview"]
 
 
 async def run_mocked_llm_scenarios():

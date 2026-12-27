@@ -37,7 +37,9 @@ class GroupView(BaseModel):
     total:int
 
 def venues(s):
-    return [Venue(**r) for r in restaurants.values() if s.available(r) and any(not conflict(d,s.p) for d in menus[r["id"]])]
+    if s.cr["unsupported"]:
+        return []
+    return [Venue(**r) for r in restaurants.values() if s.available(r) and any(not s.dish_conflict(d) for d in menus[r["id"]])]
 
 def load_group(s,key,join=False):
     row=s.db.execute("SELECT * FROM groups WHERE id=?",(key,)).fetchone()
@@ -64,8 +66,10 @@ def snapshot(s,row,host):
             qty=x["quantity"]
             require(d["restaurant_id"]==row["rid"],"WRONG_RESTAURANT")
             require(guest.available(restaurants[row["rid"]]) and host.available(restaurants[row["rid"]]),"RESTAURANT_UNAVAILABLE")
-            require(not conflict(d,guest.p), "PARTICIPANT_RESTRICTION_CHANGED")
-            require(not conflict(d,host.p), "HOST_RESTRICTION_CHANGED")
+            require(not guest.cr["unsupported"], "PARTICIPANT_RESTRICTION_UNRESOLVED" if guest.uid != s.uid else "UNSUPPORTED_ALLERGEN_UNRESOLVED:" + ",".join(guest.cr["unsupported"]))
+            require(not host.cr["unsupported"], "HOST_RESTRICTION_UNRESOLVED" if host.uid != s.uid else "UNSUPPORTED_ALLERGEN_UNRESOLVED:" + ",".join(host.cr["unsupported"]))
+            require(not guest.dish_conflict(d), "PARTICIPANT_RESTRICTION_CHANGED")
+            require(not host.dish_conflict(d), "HOST_RESTRICTION_CHANGED")
             result[d["id"]]+=qty
             require(result[d["id"]]<=99,"GROUP_QUANTITY_LIMIT")
             lines.append(GroupLine(member=number,dish_id=d["id"],name=d["name"],quantity=qty,price=d["price"],subtotal=qty*d["price"],allergens=d["allergens"]))
@@ -87,7 +91,7 @@ def view(s,key,join=False):
             subtotal+=cost
             lines.append(GroupLine(member=n,dish_id=d["id"],name=d["name"],quantity=x["quantity"],price=d["price"],subtotal=cost,allergens=d["allergens"]))
         members.append(GroupMember(number=n,label="Host" if n==1 else f"Guest {n-1}",subtotal=subtotal))
-    eligible=[item(d,host.p) for d in menus[row["rid"]] if not conflict(d,s.p) and not conflict(d,host.p)] if status=="OPEN" and s.available(r) and host.available(r) else []
+    eligible=[item(d,host.p) for d in menus[row["rid"]] if not s.dish_conflict(d) and not host.dish_conflict(d)] if status=="OPEN" and s.available(r) and host.available(r) and not s.cr["unsupported"] and not host.cr["unsupported"] else []
     return GroupView(id=key,restaurant=Venue(**r),city=r["city"],status=status,host=s.uid==host.uid,member_number=number,expires_at=row["expires"],members=members,items=lines,menu=eligible,total=sum(x.subtotal for x in lines))
 def create(s,rid):
     require(rid in restaurants and s.available(restaurants[rid]),"RESTAURANT_UNAVAILABLE")
@@ -103,8 +107,10 @@ def change_item(s,key,dish_id,quantity):
     require(d["restaurant_id"]==row["rid"],"WRONG_RESTAURANT")
     if quantity:
         require(s.available(restaurants[row["rid"]]) and host.available(restaurants[row["rid"]]),"RESTAURANT_UNAVAILABLE")
-        reason=conflict(d,s.p) or conflict(d,host.p)
-        require(not reason,reason)
+        s.require_no_unsupported()
+        require(not host.cr["unsupported"], "HOST_RESTRICTION_UNRESOLVED" if host.uid != s.uid else "UNSUPPORTED_ALLERGEN_UNRESOLVED:" + ",".join(host.cr["unsupported"]))
+        reason = s.dish_conflict(d) or host.dish_conflict(d)
+        require(not reason, reason)
         total=s.db.execute("SELECT COALESCE(SUM(quantity),0) FROM group_items WHERE gid=? AND dish_id=? AND uid!=?",(key,dish_id,s.uid)).fetchone()[0]
         require(total+quantity<=99,"GROUP_QUANTITY_LIMIT")
         s.db.execute("INSERT INTO group_items VALUES(?,?,?,?) ON CONFLICT(gid,uid,dish_id) DO UPDATE SET quantity=excluded.quantity",(key,s.uid,dish_id,quantity))

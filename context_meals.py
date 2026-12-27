@@ -13,13 +13,15 @@ def meal_at(hour):
 
 def suggestions(s,hour=None,max_price=None):
     meal,cuisines,names=meal_at(datetime.now(timezone(timedelta(hours=5,minutes=30))).hour if hour is None else hour)
+    if s.cr["unsupported"]:
+        return NowResults(meal=meal,restaurants=[])
     limit=min(x for x in (s.p["budget"],max_price,10**9) if x is not None)
     ranked=[]
     for r in restaurants.values():
         if not s.available(r):continue
         choices=[]
         for d in menus[r["id"]]:
-            if conflict(d,s.p) or d["price"]>limit:continue
+            if s.dish_conflict(d) or d["price"]>limit:continue
             score=2*(r["cuisine"] in cuisines)+2*any(n in d["name"].lower() for n in names)
             x=item(d,s.p)
             choices.append((-score,x.eta,x.price,-x.rating,d["id"],x))

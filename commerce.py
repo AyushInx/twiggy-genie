@@ -150,6 +150,21 @@ def conflict(d, p):
         return "DIET_CONFLICT"
 
 
+def effective_conflict(d, p, cr=None):
+    """Check permanent profile restrictions plus durable conversational restrictions."""
+    reason = conflict(d, p)
+    if reason:
+        return reason
+    if cr:
+        if set(d["allergens"]) & set(cr.get("exclude", ())):
+            return "ALLERGEN_CONFLICT"
+        if cr.get("jain") and (not d["jain_friendly"] or d["veg_type"] != "veg"):
+            return "DIET_CONFLICT"
+        if cr.get("veg") and d["veg_type"] != "veg":
+            return "DIET_CONFLICT"
+    return None
+
+
 def travel(r, p):
     lat, lng = centers[p["city"]] if p["lat"] is None else (p["lat"], p["lng"])
     a, b, c, d = map(math.radians, [lat, lng, r["lat"], r["lng"]])
@@ -229,6 +244,16 @@ class Store:
         self.p = json.loads(u["profile"])
         self.cart = json.loads(u["cart"])
         self.preview = json.loads(u["preview"] or "null")
+        self.cr = load_chat_restrictions(db, uid)
+
+    def dish_conflict(self, d):
+        return effective_conflict(d, self.p, self.cr)
+
+    def require_no_unsupported(self):
+        require(
+            not self.cr["unsupported"],
+            "UNSUPPORTED_ALLERGEN_UNRESOLVED:" + ",".join(self.cr["unsupported"]),
+        )
 
     def available(self, r):
         return r["city"] == self.p["city"] and r["is_open"]
@@ -269,25 +294,10 @@ class Store:
         return result
 
     def _check_chat_restrictions(self):
-        cr = load_chat_restrictions(self.db, self.uid)
-        require(
-            not cr["unsupported"],
-            "UNSUPPORTED_ALLERGEN_UNRESOLVED:" + ",".join(cr["unsupported"]),
-        )
+        self.require_no_unsupported()
         for key in self.cart:
-            d = dishes[key]
-            require(
-                not (set(d["allergens"]) & set(cr["exclude"])),
-                "ALLERGEN_CONFLICT",
-            )
-            require(
-                not (cr["jain"] and (not d["jain_friendly"] or d["veg_type"] != "veg")),
-                "DIET_CONFLICT",
-            )
-            require(
-                not (cr["veg"] and d["veg_type"] != "veg"),
-                "DIET_CONFLICT",
-            )
+            reason = self.dish_conflict(dishes[key])
+            require(not reason, reason)
 
     def quote(self):
         require(self.cart, "EMPTY_CART")

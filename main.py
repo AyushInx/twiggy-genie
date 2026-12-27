@@ -207,6 +207,8 @@ def search_restaurants(
     require(max_eta is None or max_eta>=0,"INVALID_ETA")
     found = []
     with store() as s:
+        if s.cr["unsupported"]:
+            return Results(restaurants=[])
         for r in restaurants.values():
             if (
                 not s.available(r)
@@ -223,7 +225,7 @@ def search_restaurants(
             options = []
             for d in menus[r["id"]]:
                 if (
-                    conflict(d, s.p)
+                    s.dish_conflict(d)
                     or (veg and d["veg_type"] != "veg")
                     or (jain and not d["jain_friendly"])
                     or set(exclude or []) & set(d["allergens"])
@@ -262,9 +264,11 @@ def get_menu(restaurant_id: str) -> Menu:
             restaurant_id in restaurants and s.available(restaurants[restaurant_id]),
             "RESTAURANT_UNAVAILABLE",
         )
+        if s.cr["unsupported"]:
+            return Menu(restaurant_id=restaurant_id, items=[])
         return Menu(
             restaurant_id=restaurant_id,
-            items=[item(d, s.p) for d in menus[restaurant_id] if not conflict(d, s.p)],
+            items=[item(d, s.p) for d in menus[restaurant_id] if not s.dish_conflict(d)],
         )
 
 
@@ -276,6 +280,11 @@ def add_to_cart(dish_id: str, quantity: StrictInt = 1) -> Cart:
             dish_id in dishes and 0 < quantity <= 99 - s.cart.get(dish_id, 0),
             "INVALID_ITEM_OR_QUANTITY",
         )
+        s.require_no_unsupported()
+        d = dishes[dish_id]
+        reason = s.dish_conflict(d)
+        require(not reason, reason)
+        require(s.available(restaurants[d["restaurant_id"]]), "RESTAURANT_UNAVAILABLE")
         s.cart[dish_id] = s.cart.get(dish_id, 0) + quantity
         return s.save()
 
@@ -291,6 +300,11 @@ def update_cart_item(dish_id: str, quantity: StrictInt, replacement_id: str = ""
             key in dishes and quantity + s.cart.get(key, 0) <= 99, "INVALID_REPLACEMENT"
         )
         if quantity:
+            s.require_no_unsupported()
+            d = dishes[key]
+            reason = s.dish_conflict(d)
+            require(not reason, reason)
+            require(s.available(restaurants[d["restaurant_id"]]), "RESTAURANT_UNAVAILABLE")
             s.cart[key] = quantity + s.cart.get(key, 0)
         return s.save()
 
@@ -348,6 +362,8 @@ def get_usual(restaurant: str = "", latest: bool = False) -> Usual:
     counts = {}
     options = {}
     with store() as s:
+        if s.cr["unsupported"]:
+            return Usual()
         history = s.db.execute(
             "SELECT summary FROM orders WHERE uid=? AND cancelled=0 ORDER BY created DESC",
             (s.uid,),
@@ -357,7 +373,7 @@ def get_usual(restaurant: str = "", latest: bool = False) -> Usual:
             if len(line) != 1:
                 continue
             d = dishes.get(line[0]["id"])
-            if not d or conflict(d, s.p):
+            if not d or s.dish_conflict(d):
                 continue
             r = restaurants[d["restaurant_id"]]
             if (
