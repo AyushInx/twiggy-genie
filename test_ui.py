@@ -25,8 +25,12 @@ with sync_playwright() as p:
         page.click('button:has-text("Review order")')
         page.click('button:has-text("Confirm order")')
         page.wait_for_selector('#status:has-text("PLACED")')
+        page.wait_for_selector('#chat:has-text("Order update: Order placed")')
         page.click('button:has-text("Cancel order")')
         page.wait_for_selector('#status:has-text("cancelled")')
+        page.wait_for_selector('#chat:has-text("Order update: Order cancelled")')
+        assert page.locator('#chat p:has-text("Order update: Order placed")').count() == 1
+        assert page.locator('#chat p:has-text("Order update: Order cancelled")').count() == 1
         page.click("#settings")
         page.wait_for_selector("dialog[open]")
         page.click("#profileClose")

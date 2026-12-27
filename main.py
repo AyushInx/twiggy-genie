@@ -40,7 +40,7 @@ from commerce import (
     time,
     transaction,
 )
-from genie import Chat, reply
+from genie import Chat, reply, reset_state
 import groups
 from context_meals import NowResults, suggestions
 
@@ -173,8 +173,7 @@ def change(profile: Profile):
             "UPDATE users SET profile=?,cart='{}',preview=NULL WHERE id=?",
             (profile.model_dump_json(), uid.get()),
         )
-    from genie import states
-    states.pop(uid.get(),None)
+    reset_state(uid.get())
     return profile
 
 

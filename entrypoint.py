@@ -8,13 +8,15 @@ UID = 10001
 GID = 10001
 
 if hasattr(os, "geteuid") and os.geteuid() == 0:
-    db_dir = Path(os.getenv("TWIGGY_DB", "/data/twiggy.db")).resolve().parent
+    db_path = Path(os.getenv("TWIGGY_DB", "/data/twiggy.db")).resolve()
+    db_dir = db_path.parent
     db_dir.mkdir(parents=True, exist_ok=True)
     os.chown(db_dir, UID, GID)
     for child in db_dir.iterdir():
-        if child.name == "lost+found" or child.is_symlink():
+        if child.is_symlink():
             continue
-        os.chown(child, UID, GID)
+        if child.name == db_path.name or child.name.startswith(db_path.name + "-"):
+            os.chown(child, UID, GID)
     os.setgroups([GID])
     os.setgid(GID)
     os.setuid(UID)

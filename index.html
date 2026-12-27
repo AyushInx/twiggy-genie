@@ -1023,7 +1023,9 @@
         ready = false,
         profileBusy = false,
         trackingController = null,
-        currentOrder = null;
+        currentOrder = null,
+        lastAnnouncedOrder = null,
+        lastAnnouncedStatus = null;
       const human = {
         view_cart: "Checking your cart",
         search_restaurants: "Searching eligible restaurants",
@@ -1186,6 +1188,8 @@
         trackingController?.abort();
         trackingController = null;
         currentOrder = null;
+        lastAnnouncedOrder = null;
+        lastAnnouncedStatus = null;
         $("status").className = "";
         $("status").textContent = "No active order";
         $("orderDetails").textContent =
@@ -1194,7 +1198,8 @@
         $("steps").replaceChildren();
         $("trackActions").replaceChildren();
       }
-      function displayStatus(status) {
+      function displayStatus(status, announce = false, oid = currentOrder) {
+        if (oid !== currentOrder) return;
         $("status").textContent =
           status === "CANCELLED"
             ? "Order cancelled"
@@ -1217,6 +1222,21 @@
         $("trackActions").replaceChildren();
         if (n === 0 || n === 1)
           button("Cancel order", "cancel order", $("trackActions"));
+        if (
+          announce &&
+          oid &&
+          (lastAnnouncedOrder !== oid || lastAnnouncedStatus !== status)
+        ) {
+          lastAnnouncedOrder = oid;
+          lastAnnouncedStatus = status;
+          const label =
+            status === "CANCELLED"
+              ? "Order cancelled"
+              : n >= 0
+                ? stageTitles[n]
+                : status.replaceAll("_", " ");
+          line("Order update: " + label);
+        }
       }
       async function* lines(r) {
         const reader = r.body.getReader(),
@@ -1241,28 +1261,25 @@
         trackingController?.abort();
         const controller = new AbortController();
         trackingController = controller;
-        currentOrder = order.order_id;
+        const oid = order.order_id;
+        currentOrder = oid;
         $("orderDetails").textContent =
           "Order #" +
-          order.order_id.slice(-8).toUpperCase() +
+          oid.slice(-8).toUpperCase() +
           " · " +
           rupees(order.cart.total);
-        displayStatus(order.status);
+        displayStatus(order.status, true, oid);
         if (["CANCELLED", "DELIVERED"].includes(order.status)) return;
         try {
           for await (const x of lines(
-            await api(
-              "events/" + currentOrder,
-              undefined,
-              undefined,
-              controller.signal,
-            ),
+            await api("events/" + oid, undefined, undefined, controller.signal),
           )) {
-            if (controller.signal.aborted) return;
-            if (x.startsWith("data: ")) displayStatus(x.slice(6).trim());
+            if (controller.signal.aborted || oid !== currentOrder) return;
+            if (x.startsWith("data: "))
+              displayStatus(x.slice(6).trim(), true, oid);
           }
         } catch (e) {
-          if (!controller.signal.aborted)
+          if (!controller.signal.aborted && oid === currentOrder)
             line("Tracking disconnected. Type track to refresh.");
         }
       }

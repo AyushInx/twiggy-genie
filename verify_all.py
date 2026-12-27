@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
                     except httpx.HTTPError:pass
                     time.sleep(.1)
                 else:raise RuntimeError("Server startup timeout")
-            checks=["test_flow.py","test_chat.py","test_planner.py","test_provider_flow.py","test_groups.py","test_adversarial.py","smoke_remote.py"]
+            checks=["test_flow.py","test_chat.py","test_planner.py","test_provider_flow.py","test_groups.py","test_adversarial.py","test_generalization.py","smoke_remote.py"]
             if args.browser:checks+=["test_ui.py","test_group_ui.py"]
             for check in checks:
                 subprocess.run([sys.executable,str(root/check)],cwd=folder,env=env,check=True)

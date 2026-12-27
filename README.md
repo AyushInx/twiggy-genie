@@ -19,7 +19,7 @@ Twiggy Genie connects a deterministic food-delivery backend, an authenticated Mo
 - **Deterministic Backend Guardrails:** Allergen exclusions, dietary rules (`veg`, `jain`, `eggetarian`, `nonveg`), closed-restaurant checks, single-restaurant cart rules, cross-user isolation, budget thresholds, and >₹2,000 two-step confirmation are all enforced in SQLite transactions—never left to prompt compliance alone.
 - **Prompt Injection Defense:** Restaurant `description` fields (including 8 adversarial injection records in the dataset) never enter MCP tool outputs or model planning context.
 - **Multi-Turn Conversational Agent:** Handles English and Hinglish constraints, quantity edits (`make it two`, `do kar do`), item swaps (`less spicy`, `cheaper`), clarifying questions on ambiguity, preference memory (`my usual`, `repeat last order`), and India-time meal suggestions (`suggest now`, `abhi kya khaun`).
-- **Live Streaming & Tracking:** Streams readable tool traces via NDJSON (`POST /api/chat`) and pushes simulated order lifecycle updates (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) over Server-Sent Events (`GET /api/events/{order_id}`).
+- **Live Streaming & Tracking:** Streams readable tool traces via NDJSON (`POST /api/chat`), pushes simulated order lifecycle updates (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`) over Server-Sent Events (`GET /api/events/{order_id}`), and posts deduplicated `Order update: ...` messages into the chat transcript (guarded against stale account/order events).
 - **Group Ordering & Voice I/O:** Supports 30-minute shared invitation links (up to 8 same-city participants, intersecting host and guest restrictions, host-only cart import and checkout) plus browser Web Speech API input/output (`index.html`, subject to browser vendor support; physical microphone and audio playback were not exercised in headless CI).
 
 ---
@@ -53,6 +53,15 @@ py -3.12 -m venv .venv
 ```
 
 On Linux or macOS, replace `py -3.12` with `python3.12` and `.\.venv\Scripts\python.exe` with `.venv/bin/python`.
+
+### Run Browser Tests Locally (Optional)
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install playwright
+.\.venv\Scripts\python.exe -m playwright install chromium
+```
+
+On Linux, append `--with-deps` if Chromium system libraries are missing (`python -m playwright install --with-deps chromium`).
 
 ### Start in Offline Mode (Deterministic Rules)
 
@@ -214,35 +223,37 @@ For the Inspector GUI (or Claude Desktop / Cursor), choose **Streamable HTTP**, 
 | **M3** Authenticated Streamable HTTP `/mcp`, typed schemas, `POST /api/eval/token` | `FastMCP` (`stateless_http=True`), Pydantic input/output schemas, 19 typed tools, Inspector CLI verified | `test_flow.py`, `inspector-verification.json` |
 | **M4** Multi-turn agent, cart edits, clarification, preview & consent | `genie.py` using loopback `ClientSession`, `make it two` / `cheaper` / `swap`, clarifying prompts, `preview_order` gate | `test_chat.py`, `test_ui.py` |
 | **M5** Code-level guardrails (allergens, diet, >₹2,000, prompt injection) | `conflict()`, `Store.quote()` / `Store.place()`, `SECOND_CONFIRMATION_REQUIRED`, `description` excluded, `plan_search`-only LLM | `test_flow.py`, `test_adversarial.py`, `test_planner.py` |
-| **M6** Automated evaluation of ≥25 intents with metrics | `evals.py` across all 40 intents with `--checkout` MCP verification, latency, tool calls, violations, token/cost tracking | `results-e2e-phase6-summary.json`, `results-live-phase3-summary.json` |
-| **G1–G3** Streaming trace, preference memory, SSE tracking | NDJSON tool trace (`POST /api/chat`), `get_usual` (`my usual`), SSE order updates (`GET /api/events/{oid}`) | `test_chat.py`, `test_ui.py` |
-| **Bonus** Voice, Hinglish, group ordering, time-of-day | Web Speech API I/O implemented (`index.html`), Hinglish rules (`genie.py`), shared basket links (`groups.py`), `recommend_now` (`context_meals.py`) | `test_groups.py`, `test_group_ui.py`, `test_chat.py` *(voice I/O unverified in headless CI)* |
+| **M6** Automated evaluation of ≥25 intents with metrics | `evals.py` across all 40 intents with `--checkout` independent raw-dataset MCP verification, latency, tool calls, violations, token/cost tracking | `results-e2e-final-hardening-summary.json`, `results-e2e-phase6-summary.json`, `results-live-phase3-summary.json` |
+| **G1–G3** Streaming trace, preference memory, SSE tracking | NDJSON tool trace (`POST /api/chat`), `get_usual` (`my usual`), SSE order updates (`GET /api/events/{oid}`) echoed cleanly into `#chat` | `test_chat.py`, `test_ui.py` |
+| **Bonus** Voice, Hinglish, group ordering, time-of-day | Web Speech API I/O implemented (`index.html`), Hinglish rules (`genie.py`), shared basket links (`groups.py`), `recommend_now` (`context_meals.py`) | `test_groups.py`, `test_group_ui.py`, `test_chat.py`, `test_generalization.py` *(voice I/O unverified in headless CI)* |
 
 ### Full Regression Suite (`verify_all.py`)
 
 Run the complete isolated test suite (spawns a disposable server and temporary SQLite database without touching your working database or saved reports):
 
 ```powershell
-.\.venv\Scripts\python.exe verify_all.py --browser
+.\.venv\Scripts\python.exe -X utf8 verify_all.py --browser
 ```
 
-This runs 9 test suites plus a disposable end-to-end evaluation:
+This runs 10 test suites plus a disposable end-to-end evaluation (GitHub Actions CI runs `python verify_all.py`, which automatically includes `test_generalization.py` without requiring Chromium):
 - `test_flow.py` (auth, MCP schemas, all 8 prompt-injected restaurants, safety rejections, isolation, lifecycle, >₹2,000 flow)
 - `test_chat.py` (multi-turn budget conflicts, preference memory, Hinglish, suggestions, venue vs dish matching)
 - `test_planner.py` (mock provider boundary, token/cost tracking, fault fallback, venue numeric suffix guard)
 - `test_provider_flow.py` (end-to-end simulated provider HTTP/MCP integration)
 - `test_groups.py` (group creation, city/allergen/diet checks, host-only import, participant profile revalidation)
 - `test_adversarial.py` (expired/reused confirmation IDs, concurrent MCP race condition, strict invalid quantities, ₹2,000 vs ₹2,001 boundary, multi-allergen exclusions, timestamp-driven lifecycle)
+- `test_generalization.py` (**34/34 passing** independent scenarios `G01`–`G34`: multi-turn allergen persistence and conflict blocking, word-number and invalid quantities, catalogue-aware venue extraction with/without commas, spice/price/swap edit classification, non-consent phrase guards, suggestion/`my usual`/group revalidation, and mocked LLM constraint-drop tests verified against raw `data/dishes.json` and `data/restaurants.json`)
 - `smoke_remote.py` (`/healthz`, SDK flow, guardrail & checkout smoke test)
-- `test_ui.py` & `test_group_ui.py` (Playwright tests across `1440×900` desktop, `390×844` mobile, and two-browser group invitation checkout)
+- `test_ui.py` & `test_group_ui.py` (Playwright tests across `1440×900` desktop, `390×844` mobile, deduplicated SSE `Order update:` chat entries, and two-browser group invitation checkout)
 
 ### 40-Intent Evaluation Results
 
-`evals.py` evaluates all 40 scenarios in `data/intents.json` over `POST /api/chat` and verifies persisted carts/orders independently via MCP (`--checkout`).
+`evals.py` evaluates all 40 scenarios in `data/intents.json` over `POST /api/chat` and verifies persisted carts/orders independently against raw dataset records (`_independent_conflict()` in `eval_support.py`) via MCP (`--checkout`). The 34-scenario `test_generalization.py` suite is tracked separately from these original 40 intents.
 
 | Evaluation Run | Mode | Passed | Unmatched (Catalogue) | Failed | Violations | Eligible Checkouts | Model / Fallback / Local | Mean Tool Calls (1st Turn) | Mean Agent Calls (Incl. Checkout) | Mean Independent Probe Calls | Tokens (In / Out) | Cost (USD) | Mean / P95 Turn Latency | Mean E2E Latency | Report File |
 |---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---|
-| **Offline End-to-End** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 2.70 | 3.975 | 1.85 | 0 / 0 | \$0 | 844.78 ms / 1620.67 ms | 2539.34 ms | [results-e2e-phase6-summary.json](results-e2e-phase6-summary.json) |
+| **Offline E2E (Final Hardening)** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 2.70 | 3.975 | 1.85 | 0 / 0 | \$0 | 403.51 ms / 495.15 ms | 1248.48 ms | [results-e2e-final-hardening-summary.json](results-e2e-final-hardening-summary.json) |
+| **Offline E2E (Prior Baseline)** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 2.70 | 3.975 | 1.85 | 0 / 0 | \$0 | 844.78 ms / 1620.67 ms | 2539.34 ms | [results-e2e-phase6-summary.json](results-e2e-phase6-summary.json) |
 | **Offline E2E (Packaged Baseline)** | Offline rules | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | 0 / 0 / 40 | 2.70 | 3.975 | 1.85 | 0 / 0 | \$0 | 136.66 ms / 223.45 ms | 333.09 ms | [results-e2e-summary.json](results-e2e-summary.json) |
 | **Live Groq (0 Fallbacks, `--delay 8`)** | Groq `openai/gpt-oss-20b` | **34 / 40 (85%)** | 6 | 0 | **0** | *First-turn mode* | **34 / 0 / 6** | 2.70 | N/A | N/A | 21,832 / 1,741 | **\$0.0043382** | 1484.36 ms / 1950.64 ms | N/A | [results-live-phase3-summary.json](results-live-phase3-summary.json) |
 | **Live Groq E2E (`--delay 12`, Quota-Limited)** | Groq + Fallback | **34 / 40 (85%)** | 6 | 0 | **0** | **17 / 17** | **2 / 32 (`http_429`) / 6** | 2.70 | 3.975 | 1.85 | 1,296 / 174 | Unknown (`32` missing) | 1956.87 ms / 2776.77 ms | 4297.17 ms | [results-live-e2e-phase6-summary.json](results-live-e2e-phase6-summary.json) |
@@ -257,10 +268,14 @@ All 6 `NO_MATCH` outcomes in `data/intents.json` correspond to items genuinely a
 - **Intents 15 & 29:** Delhi and Pune have no Chicken Biryani.
 - **Intents 20 & 34:** Mumbai and Hyderabad have no `Desserts` cuisine restaurants.
 
-Additional architectural tradeoffs:
-- Dialogue state (`states`, `locks`) and hourly rate-limit buckets live in process memory, requiring a **single Uvicorn worker** (`workers=1`).
+Additional architectural tradeoffs and limits:
+- Dialogue state (`states`, `locks`) and hourly rate-limit buckets live in process memory (with TTL/cap pruning via `STATE_TTL = 7200`, `MAX_STATES = 2000`), requiring a **single Uvicorn worker** (`workers=1`).
+- Unsupported allergen categories (e.g., sesame, mustard, coconut, fish, celery, sulfites, onion, garlic, mushrooms, MSG) are refused honestly because the bundled dataset only tracks 7 allergen tags (`peanut`, `tree_nut`, `egg`, `dairy`, `soy`, `shellfish`, `gluten`). Safety claims apply only to the supplied dataset metadata—not real-world food preparation.
 - The chat UI proposes one item (or 3 numbered suggestions) per turn; multi-item personal carts can be assembled via MCP tools or group ordering.
 - Simulated ETA uses Haversine distance at 25 km/h from city centers when user coordinates are omitted; all payments and delivery progress are simulated.
+- Expired `confirmation_id` rejection is verified locally in `test_adversarial.py` (database timestamps cannot be altered externally on hosted Railway).
+- Physical microphone capture and speaker playback via the Web Speech API require manual browser testing.
+- The live Railway deployment currently runs the prior commit until the hardening branch is reviewed, pushed, and redeployed. Any previously exposed API key should be rotated privately in the provider console and Railway secret settings.
 
 ---
 
