@@ -218,14 +218,14 @@ For the Inspector GUI (or Claude Desktop / Cursor), choose **Streamable HTTP**, 
 
 | Requirement | Implementation | Verified By |
 |---|---|---|
-| **M1** Auth, profiles, 4 diets, allergens, budget, isolation | Salted `scrypt`, SHA-256 sessions, `Profile` validation, per-`uid` SQLite isolation (`main.py`, `commerce.py`) | `test_flow.py`, `test_adversarial.py` |
-| **M2** Search, filters, Haversine ETA, menu, cart, lifecycle | `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, 15s/stage order simulator, `is_open` enforcement | `test_flow.py`, `test_adversarial.py` |
-| **M3** Authenticated Streamable HTTP `/mcp`, typed schemas, `POST /api/eval/token` | `FastMCP` (`stateless_http=True`), Pydantic input/output schemas, 19 typed tools, Inspector CLI verified | `test_flow.py`, `inspector-verification.json` |
-| **M4** Multi-turn agent, cart edits, clarification, preview & consent | `genie.py` using loopback `ClientSession`, `make it two` / `cheaper` / `swap`, clarifying prompts, `preview_order` gate | `test_chat.py`, `test_ui.py` |
-| **M5** Code-level guardrails (allergens, diet, >₹2,000, prompt injection) | `conflict()`, `Store.quote()` / `Store.place()`, `SECOND_CONFIRMATION_REQUIRED`, `description` excluded, `plan_search`-only LLM | `test_flow.py`, `test_adversarial.py`, `test_planner.py` |
+| **M1** Auth, profiles, 4 diets, allergens, budget, isolation | Salted `scrypt`, SHA-256 sessions, `Profile` validation, per-`uid` SQLite isolation (`main.py`, `commerce.py`) | `tests/test_flow.py`, `tests/test_adversarial.py` |
+| **M2** Search, filters, Haversine ETA, menu, cart, lifecycle | `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, 15s/stage order simulator, `is_open` enforcement | `tests/test_flow.py`, `tests/test_adversarial.py` |
+| **M3** Authenticated Streamable HTTP `/mcp`, typed schemas, `POST /api/eval/token` | `FastMCP` (`stateless_http=True`), Pydantic input/output schemas, 19 typed tools, Inspector CLI verified | `tests/test_flow.py`, `inspector-verification.json` |
+| **M4** Multi-turn agent, cart edits, clarification, preview & consent | `genie.py` using loopback `ClientSession`, `make it two` / `cheaper` / `swap`, clarifying prompts, `preview_order` gate | `tests/test_chat.py`, `tests/test_ui.py` |
+| **M5** Code-level guardrails (allergens, diet, >₹2,000, prompt injection) | `conflict()`, `Store.quote()` / `Store.place()`, `SECOND_CONFIRMATION_REQUIRED`, `description` excluded, `plan_search`-only LLM | `tests/test_flow.py`, `tests/test_adversarial.py`, `tests/test_planner.py` |
 | **M6** Automated evaluation of ≥25 intents with metrics | `evals.py` across all 40 intents with `--checkout` independent raw-dataset MCP verification, latency, tool calls, violations, token/cost tracking | `evaluations/offline/results-e2e-phase7f-summary.json`, `evaluations/historical/results-e2e-phase6-summary.json`, `evaluations/live/results-live-phase3-summary.json` |
-| **G1–G3** Streaming trace, preference memory, SSE tracking | NDJSON tool trace (`POST /api/chat`), `get_usual` (`my usual`), SSE order updates (`GET /api/events/{oid}`) echoed cleanly into `#chat` | `test_chat.py`, `test_ui.py` |
-| **Bonus** Voice, Hinglish, group ordering, time-of-day | Web Speech API I/O implemented (`index.html`), Hinglish rules (`genie.py`), shared basket links (`groups.py`), `recommend_now` (`context_meals.py`) | `test_groups.py`, `test_group_ui.py`, `test_chat.py`, `test_generalization.py` *(voice I/O unverified in headless CI)* |
+| **G1–G3** Streaming trace, preference memory, SSE tracking | NDJSON tool trace (`POST /api/chat`), `get_usual` (`my usual`), SSE order updates (`GET /api/events/{oid}`) echoed cleanly into `#chat` | `tests/test_chat.py`, `tests/test_ui.py` |
+| **Bonus** Voice, Hinglish, group ordering, time-of-day | Web Speech API I/O implemented (`index.html`), Hinglish rules (`genie.py`), shared basket links (`groups.py`), `recommend_now` (`context_meals.py`) | `tests/test_groups.py`, `tests/test_group_ui.py`, `tests/test_chat.py`, `tests/test_generalization.py` *(voice I/O unverified in headless CI)* |
 
 ### Full Regression Suite (`verify_all.py`)
 
@@ -235,21 +235,21 @@ Run the complete isolated test suite (spawns a disposable server and temporary S
 .\.venv\Scripts\python.exe -X utf8 verify_all.py --browser
 ```
 
-This runs 11 test suites plus a disposable end-to-end evaluation (GitHub Actions CI runs `python verify_all.py`, which automatically includes `test_generalization.py` and `test_conversational_allergies.py` without requiring Chromium):
-- `test_flow.py` (auth, MCP schemas, all 8 prompt-injected restaurants, safety rejections, isolation, lifecycle, >₹2,000 flow)
-- `test_chat.py` (multi-turn budget conflicts, preference memory, Hinglish, suggestions, venue vs dish matching)
-- `test_planner.py` (mock provider boundary, token/cost tracking, fault fallback, venue numeric suffix guard)
-- `test_provider_flow.py` (end-to-end simulated provider HTTP/MCP integration)
-- `test_groups.py` (group creation, city/allergen/diet checks, host-only import, participant profile revalidation)
-- `test_adversarial.py` (expired/reused confirmation IDs, concurrent MCP race condition, strict invalid quantities, ₹2,000 vs ₹2,001 boundary, multi-allergen exclusions, timestamp-driven lifecycle)
-- `test_generalization.py` (**34/34 passing** independent scenarios `G01`–`G34`: multi-turn allergen persistence and conflict blocking, word-number and invalid quantities, catalogue-aware venue extraction with/without commas, spice/price/swap edit classification, non-consent phrase guards, suggestion/`my usual`/group revalidation, and mocked LLM constraint-drop tests verified against raw `data/dishes.json` and `data/restaurants.json`)
-- `test_conversational_allergies.py` (**29/29 checks passing** covering `CA01`–`CA30`: natural English and Hinglish allergy declarations, unsupported allergen persistence until explicitly cleared, `clear cart` retention, direct MCP `search_restaurants`/`get_menu`/`add_to_cart`/`update_cart_item`/group enforcement, safe removal and replacement under restrictions, multi-item conflict resolution, server-restart durability via `chat_restrictions`, saved profile protection, cross-user isolation, contextual negation, and mocked LLM checks)
+This runs 11 test suites plus a disposable end-to-end evaluation (see [tests/README.md](tests/README.md); GitHub Actions CI runs `python verify_all.py`, which automatically includes `tests/test_generalization.py` and `tests/test_conversational_allergies.py` without requiring Chromium):
+- `tests/test_flow.py` (auth, MCP schemas, all 8 prompt-injected restaurants, safety rejections, isolation, lifecycle, >₹2,000 flow)
+- `tests/test_chat.py` (multi-turn budget conflicts, preference memory, Hinglish, suggestions, venue vs dish matching)
+- `tests/test_planner.py` (mock provider boundary, token/cost tracking, fault fallback, venue numeric suffix guard)
+- `tests/test_provider_flow.py` (end-to-end simulated provider HTTP/MCP integration)
+- `tests/test_groups.py` (group creation, city/allergen/diet checks, host-only import, participant profile revalidation)
+- `tests/test_adversarial.py` (expired/reused confirmation IDs, concurrent MCP race condition, strict invalid quantities, ₹2,000 vs ₹2,001 boundary, multi-allergen exclusions, timestamp-driven lifecycle)
+- `tests/test_generalization.py` (**34/34 passing** independent scenarios `G01`–`G34`: multi-turn allergen persistence and conflict blocking, word-number and invalid quantities, catalogue-aware venue extraction with/without commas, spice/price/swap edit classification, non-consent phrase guards, suggestion/`my usual`/group revalidation, and mocked LLM constraint-drop tests verified against raw `data/dishes.json` and `data/restaurants.json`)
+- `tests/test_conversational_allergies.py` (**29/29 checks passing** covering `CA01`–`CA30`: natural English and Hinglish allergy declarations, unsupported allergen persistence until explicitly cleared, `clear cart` retention, direct MCP `search_restaurants`/`get_menu`/`add_to_cart`/`update_cart_item`/group enforcement, safe removal and replacement under restrictions, multi-item conflict resolution, server-restart durability via `chat_restrictions`, saved profile protection, cross-user isolation, contextual negation, and mocked LLM checks)
 - `smoke_remote.py` (`/healthz`, SDK flow, guardrail & checkout smoke test)
-- `test_ui.py` & `test_group_ui.py` (Playwright tests across `1440×900` desktop, `390×844` mobile, deduplicated SSE `Order update:` chat entries, and two-browser group invitation checkout)
+- `tests/test_ui.py` & `tests/test_group_ui.py` (Playwright tests across `1440×900` desktop, `390×844` mobile, deduplicated SSE `Order update:` chat entries, and two-browser group invitation checkout)
 
 ### 40-Intent Evaluation Results
 
-`evals.py` evaluates all 40 scenarios in `data/intents.json` over `POST /api/chat`, writes future reports into `evaluations/offline/` (default) or `evaluations/live/` (`--live`), and verifies persisted carts/orders independently against raw dataset records (`_independent_conflict()` in `eval_support.py`) via MCP (`--checkout`). See [evaluations/README.md](evaluations/README.md) for the directory index. The `test_generalization.py` (`34/34`) and `test_conversational_allergies.py` (`29/29` checks covering `CA01`–`CA30`) suites are tracked separately from these original 40 intents.
+`evals.py` evaluates all 40 scenarios in `data/intents.json` over `POST /api/chat`, writes future reports into `evaluations/offline/` (default) or `evaluations/live/` (`--live`), and verifies persisted carts/orders independently against raw dataset records (`_independent_conflict()` in `eval_support.py`) via MCP (`--checkout`). See [evaluations/README.md](evaluations/README.md) for the directory index. The `tests/test_generalization.py` (`34/34`) and `tests/test_conversational_allergies.py` (`29/29` checks covering `CA01`–`CA30`) suites are tracked separately from these original 40 intents.
 
 | Evaluation Run | Mode | Passed | Unmatched (Catalogue) | Failed | Violations | Eligible Checkouts | Model / Fallback / Local | Mean Tool Calls (1st Turn) | Mean Agent Calls (Incl. Checkout) | Mean Independent Probe Calls | Tokens (In / Out) | Cost (USD) | Mean / P95 Turn Latency | Mean E2E Latency | Report File |
 |---|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---|
@@ -275,7 +275,7 @@ Additional architectural tradeoffs and limits:
 - Unsupported allergen categories (e.g., sesame, mustard, coconut, fish, celery, sulfites, onion, garlic, mushrooms, MSG) are refused honestly because the bundled dataset only tracks 7 allergen tags (`peanut`, `tree_nut`, `egg`, `dairy`, `soy`, `shellfish`, `gluten`). Safety claims apply only to the supplied dataset metadata—not real-world food preparation.
 - The chat UI proposes one item (or 3 numbered suggestions) per turn; multi-item personal carts can be assembled via MCP tools or group ordering.
 - Simulated ETA uses Haversine distance at 25 km/h from city centers when user coordinates are omitted; all payments and delivery progress are simulated.
-- Expired `confirmation_id` rejection is verified locally in `test_adversarial.py` (database timestamps cannot be altered externally on hosted Railway).
+- Expired `confirmation_id` rejection is verified locally in `tests/test_adversarial.py` (database timestamps cannot be altered externally on hosted Railway).
 - Physical microphone capture and speaker playback via the Web Speech API require manual browser testing.
 - The live Railway deployment runs commit `bc88807` (verified remotely across `/healthz`, `/mcp`, MCP Inspector, Phase 7G allergy blocking, live Groq planning, and Playwright UI/group tests). Any previously exposed API key can be rotated privately in the provider console and Railway secret settings.
 

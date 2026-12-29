@@ -17,9 +17,10 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 
-from client import connect
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 
-ROOT = Path(__file__).resolve().parent
+from client import connect
 RAW_RESTAURANTS = {
     x["id"]: x
     for x in json.loads((ROOT / "data" / "restaurants.json").read_text(encoding="utf8"))

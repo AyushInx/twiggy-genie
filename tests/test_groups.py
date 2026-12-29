@@ -1,5 +1,7 @@
 """Shared cart integration via authenticated HTTP routes and MCP."""
-import os, json, httpx
+import os, json, sys, httpx
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from context_meals import meal_at
 url=os.getenv("BASE_URL","http://127.0.0.1:8765")
 c=httpx.Client(base_url=url,trust_env=False,timeout=30)

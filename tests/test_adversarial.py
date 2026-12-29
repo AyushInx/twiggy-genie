@@ -8,6 +8,11 @@ import time
 from contextlib import closing
 from tempfile import TemporaryDirectory
 
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 import httpx
 import uvicorn
 from client import connect
