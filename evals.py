@@ -35,6 +35,7 @@ if delay < 0:
 stem = "results-live" if args.live else "results"
 if args.checkout:stem+="-e2e"
 if args.label:stem+="-"+args.label
+out_dir = Path("evaluations") / ("live" if args.live else "offline")
 url = os.getenv("BASE_URL", "http://127.0.0.1:8765")
 rows = []
 with httpx.Client(base_url=url, trust_env=False, timeout=30) as c:
@@ -201,8 +202,9 @@ summary = {
 print(json.dumps(summary, indent=2))
 if len(rows) != 40:
     stem += "-partial"
+out_dir.mkdir(parents=True, exist_ok=True)
 for file, data in [(stem, rows), (stem + "-summary", summary)]:
-    Path(file + ".json").write_text(
+    (out_dir / (file + ".json")).write_text(
         json.dumps(data, indent=2, ensure_ascii=False), encoding="utf8"
     )
 if len(rows) != 40 or summary["failed"] or summary["unexpected_modes"] or unknown:

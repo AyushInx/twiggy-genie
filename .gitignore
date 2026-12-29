@@ -4,6 +4,7 @@ __pycache__/
 .env
 .env.*
 .ruff_cache/
+evaluations/*/results-live*-partial.json
 results-live*-partial.json
 !.env.example
 *.zip

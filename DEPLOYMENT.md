@@ -62,7 +62,7 @@ Alternatively use the Inspector GUI, select Streamable HTTP, provide the HTTPS /
 
 ## 4. Evaluation and final submission
 
-Run the complete disposable local suite with python verify_all.py --browser (Playwright/Chromium required). The test runner uses an isolated database and does not overwrite your reports. Run python evals.py --checkout --live --delay 12 --label final when the provider has sufficient quota. BASE_URL points at the host. Record measured values, mode count, first-turn and whole-task latency, token usage, constraint violations and cost. Preserve previous reports, including any rate-limited runs.
+Run the complete disposable local suite with python verify_all.py --browser (Playwright/Chromium required). The test runner uses an isolated database and does not overwrite your reports. Run python evals.py --checkout --live --delay 12 --label final when the provider has sufficient quota; reports are written to evaluations/live/ (or evaluations/offline/ when --live is omitted). BASE_URL points at the host. Record measured values, mode count, first-turn and whole-task latency, token usage, constraint violations and cost. Preserve previous reports, including any rate-limited runs, under evaluations/.
 
 Confirm the final public URLs and README instructions. Do not claim deployed verification until the public smoke test actually succeeds. In the walkthrough show the Inspector connection, safety rejection, valid preview, high-value two-step confirmation, cart edit invalidating a preview, one actual eval failure and change, group flow and live model trace.
 
